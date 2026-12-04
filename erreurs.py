@@ -458,6 +458,14 @@ def diag_execution(code, e, env=None, Echec=None):
             c = "lire_balise() ne marche que quand le robot est posé sur le rond jaune : vérifie ses déplacements."
         elif "None" in msg:
             c = "Ajoute return dans ta fonction."
+        elif "Batterie" in msg:
+            c = "Chaque pas consomme de l'énergie. Avant que la batterie soit vide, passe sur un panneau solaire et appelle recharger()."
+        elif "tourbillon" in msg:
+            c = "Avant d'avancer, regarde si la voie est libre : tant que obstacle_devant() est vrai, attendre()."
+        elif "crevasse" in msg:
+            c = "Il faut d'abord déployer le pont : va sur le levier et appelle activer()."
+        elif "panneau" in msg or "levier" in msg:
+            c = "Regarde sur la carte où se trouve le rover à ce moment-là : est-il bien sur la bonne case ?"
         elif "input()" in msg:
             c = "Enlève input(). Pour lire le nombre d'une balise, le robot utilise lire_balise() ; dans une fonction, la valeur arrive par les paramètres."
         elif "actions" in msg:

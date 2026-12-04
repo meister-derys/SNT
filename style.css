@@ -158,3 +158,22 @@ table.es{margin:8px 0;width:100%}
 table.es th{text-align:left;font-size:14px}
 table.es td{vertical-align:top;text-align:left;padding:0}
 table.es pre{margin:0;background:#fff;color:var(--texte);border:0;border-radius:0}
+
+.journal{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;background:#2b1a14;color:#f3d9c4;padding:8px 12px;border-left:4px solid #d0683a;margin:0 0 10px}
+.etoiles-but{color:#a3670b}
+#carte{border-radius:4px;background:#2b1a14}
+
+/* Carte de Mars */
+.mars-carte { border-radius: 4px; overflow: hidden; line-height: 0; }
+.mars-carte svg { width: 100%; height: auto; display: block; }
+.mars-carte .zone { cursor: pointer; }
+.mars-carte .zone:focus { outline: none; }
+.mars-carte .zone:focus circle { stroke: #ffd98a; }
+.mars-zone { background: #fff; border: 1px solid var(--bord, #d6dae1); border-top: 0; border-radius: 0 0 4px 4px; padding: 12px 14px; margin-bottom: 18px; }
+.mars-zone h3 { margin: 0 0 10px; font-size: 1.05rem; }
+ol.missions { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+button.mission { width: 100%; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; text-align: left; padding: 8px 10px; min-height: 64px; }
+button.mission .m-num { grid-row: 1 / 3; align-self: center; width: 28px; height: 28px; border-radius: 50%; background: #5b4a44; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .9rem; }
+button.mission.fait .m-num { background: #3f9e5a; }
+button.mission .m-nom { font-size: .92rem; line-height: 1.2; }
+button.mission .m-et { color: #c58a00; letter-spacing: 1px; font-size: .9rem; }

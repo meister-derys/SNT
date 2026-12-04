@@ -213,6 +213,9 @@ function listeEntrainement() {
   serie = { mode: "libre", prefixe: "snt-libre", titre: "Entraînement", exos: cat.entrainement };
   const faits = relire("snt-libre-faits", {}), z = $("#liste-contenu");
   $("#liste-titre").textContent = "Entraînement"; z.textContent = ""; retourListe = "accueil";
+  z.append(el("h2", { class: "titre-section", texte: "Mission Mars" }));
+  carteMars(z);
+  z.append(el("h2", { class: "titre-section", texte: "Par notion" }));
   z.append(el("p", { class: "doux", texte: "Robot : un niveau à réussir, comme dans Py-Rates. Problème : un programme qui lit des données et affiche une réponse ; il est testé sur plusieurs cas." }));
   for (const c of cat.chapitres) {
     const n = c.exos.filter(e => faits[e.id] === 2).length;
@@ -228,6 +231,51 @@ function listeEntrainement() {
     z.append(bloc);
   }
   montrer("liste");
+}
+// Carte de la campagne : une zone = une série de missions robot, étoiles gardées dans le navigateur
+const POS_ZONES = [[70, 215], [175, 120], [285, 200], [385, 105], [480, 190], [550, 70]];
+function carteMars(z) {
+  const et = relire("snt-etoiles", {}), faits = relire("snt-libre-faits", {});
+  const bilan = cat.zones.map(zn => ({ et: zn.exos.reduce((s, e) => s + (et[e.id] || 0), 0), max: 3 * zn.exos.length, faits: zn.exos.filter(e => faits[e.id] === 2).length }));
+  let choisie = relire("snt-zone", null);
+  if (choisie === null || !cat.zones[choisie]) { choisie = bilan.findIndex((b, i) => b.faits < cat.zones[i].exos.length); if (choisie < 0) choisie = 0; }
+  const total = bilan.reduce((s, b) => s + b.et, 0), maxi = bilan.reduce((s, b) => s + b.max, 0);
+  const chemin = POS_ZONES.map(p => p.join(",")).join(" ");
+  let svg = '<svg viewBox="0 0 620 280" role="img" aria-label="Carte des zones de Mars">'
+    + '<defs><radialGradient id="sol" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#c4683f"/><stop offset="1" stop-color="#7a3520"/></radialGradient></defs>'
+    + '<rect width="620" height="280" fill="url(#sol)"/>';
+  [[120, 60, 26], [240, 250, 34], [430, 240, 22], [520, 140, 18], [330, 40, 20], [40, 110, 16]].forEach(([x, y, r]) =>
+    svg += `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${r * 0.6}" fill="#6b2d1a" opacity=".55"/><ellipse cx="${x}" cy="${y - r * 0.12}" rx="${r * 0.8}" ry="${r * 0.42}" fill="#8f4428" opacity=".6"/>`);
+  svg += `<polyline points="${chemin}" fill="none" stroke="#f4d9c4" stroke-width="3" stroke-dasharray="7 7" opacity=".8"/>`;
+  cat.zones.forEach((zn, i) => {
+    const [x, y] = POS_ZONES[i], b = bilan[i], fini = b.faits === zn.exos.length, entame = b.faits > 0;
+    const coul = fini ? "#3f9e5a" : entame ? "#e0a030" : "#5b4a44";
+    svg += `<g class="zone${i === choisie ? " choisie" : ""}" data-zone="${i}" tabindex="0" role="button" aria-label="${zn.titre}">`
+      + `<rect x="${x - 55}" y="${y - 26}" width="110" height="90" fill="transparent"/>`
+      + `<circle cx="${x}" cy="${y}" r="${i === choisie ? 22 : 18}" fill="${coul}" stroke="#fff" stroke-width="${i === choisie ? 4 : 2}"/>`
+      + `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">${i + 1}</text>`
+      + `<text x="${x}" y="${y + 40}" text-anchor="middle" font-size="13" font-weight="600" fill="#fff" stroke="#5a2414" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${zn.titre}</text>`
+      + `<text x="${x}" y="${y + 56}" text-anchor="middle" font-size="12" fill="#ffd98a" stroke="#5a2414" stroke-width="4" paint-order="stroke" stroke-linejoin="round">★ ${b.et} / ${b.max}</text></g>`;
+  });
+  svg += `<text x="606" y="268" text-anchor="end" font-size="13" fill="#fff" opacity=".85">★ ${total} / ${maxi}</text></svg>`;
+  const carte = el("div", { class: "mars-carte" }); carte.innerHTML = svg;
+  const zn = cat.zones[choisie], et2 = et;
+  const missions = el("div", { class: "mars-zone" }, el("h3", { texte: (choisie + 1) + ". " + zn.titre }));
+  const ligne = el("ol", { class: "missions" });
+  zn.exos.forEach((e, k) => {
+    const n = et2[e.id] || 0, ok = faits[e.id] === 2;
+    ligne.append(el("li", {}, el("button", { class: "mission" + (ok ? " fait" : ""), onclick: () => { serie.exos = zn.exos; serie.titre = "Mars · " + zn.titre; ouvrir(e.id); } },
+      el("span", { class: "m-num", texte: String(k + 1) }),
+      el("span", { class: "m-nom", texte: e.titre }),
+      el("span", { class: "m-et", texte: "★".repeat(n) + "☆".repeat(3 - n) }))));
+  });
+  missions.append(ligne);
+  z.append(carte, missions);
+  carte.querySelectorAll("[data-zone]").forEach(g => {
+    const aller = () => { garder("snt-zone", +g.dataset.zone); listeEntrainement(); };
+    g.addEventListener("click", aller);
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); aller(); } });
+  });
 }
 $("#aller-corriges").onclick = async () => {
   const z = $("#liste-contenu"); $("#liste-titre").textContent = "Les corrigés"; z.textContent = "Chargement…"; retourListe = "espace";
@@ -254,48 +302,13 @@ $("#jeu [data-retour]").onclick = () => {
   if (serie.mode === "td" && equipe) ouvrirEspace(); else listeEntrainement();
 };
 
-const toile = $("#carte"), ctx = toile.getContext("2d");
-// ---------- Dessin ----------
-function dessiner(monde, robot, bulle) {
-  const W = toile.width, H = toile.height;
-  ctx.clearRect(0, 0, W, H);
-  const xs = monde.sol.map(c => c[0]), ys = monde.sol.map(c => c[1]);
-  const x0 = Math.min(...xs), y0 = Math.min(...ys);
-  const nx = Math.max(...xs) - x0 + 1, ny = Math.max(...ys) - y0 + 1;
-  const t = Math.min(80, (W - 40) / nx, (H - 80) / ny);
-  const ox = (W - nx * t) / 2, oy = (H - ny * t) / 2;
-  const P = (x, y) => [ox + (x - x0) * t, oy + (y - y0) * t];
-  const texte = (s, x, y, taille, coul) => { ctx.fillStyle = coul; ctx.font = "bold " + taille + "px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(s, x, y); };
-  for (const [x, y] of monde.sol) { const [a, b] = P(x, y); ctx.fillStyle = "#8a4b34"; ctx.fillRect(a + 1, b + 1, t - 2, t - 2); }
-  { const [a, b] = P(...monde.base); ctx.fillStyle = "#2f9e6e"; ctx.fillRect(a + 4, b + 4, t - 8, t - 8); }
-  for (const [x, y, v] of monde.balises) { const [a, b] = P(x, y); ctx.fillStyle = "#f6d365"; ctx.beginPath(); ctx.arc(a + t / 2, b + t / 2, t * .3, 0, 7); ctx.fill(); texte(v, a + t / 2, b + t / 2, t * .36, "#241000"); }
-  for (const [x, y] of monde.cristaux) { const [a, b] = P(x, y); ctx.fillStyle = "#6fe3ff"; ctx.beginPath(); ctx.moveTo(a + t / 2, b + t * .18); ctx.lineTo(a + t * .75, b + t / 2); ctx.lineTo(a + t / 2, b + t * .82); ctx.lineTo(a + t * .25, b + t / 2); ctx.fill(); }
-  for (const [x, y] of monde.portes) { const [a, b] = P(x, y); ctx.fillStyle = "#b9b3c9"; ctx.fillRect(a + 3, b + 3, t - 6, t - 6); ctx.fillStyle = "#4a4260"; for (let k = 1; k < 4; k++) ctx.fillRect(a + k * t / 4 - 2, b + 6, 4, t - 12); }
-  const [a, b] = P(robot.x, robot.y);
-  ctx.save(); ctx.translate(a + t / 2, b + t / 2); ctx.rotate(robot.d * Math.PI / 2);
-  ctx.fillStyle = "#222"; ctx.fillRect(-t * .32, -t * .36, t * .64, t * .14); ctx.fillRect(-t * .32, t * .22, t * .64, t * .14);
-  ctx.fillStyle = "#f3eefb"; ctx.fillRect(-t * .28, -t * .24, t * .56, t * .48);
-  ctx.fillStyle = "#ff9a4d"; ctx.beginPath(); ctx.moveTo(t * .34, 0); ctx.lineTo(t * .04, -t * .17); ctx.lineTo(t * .04, t * .17); ctx.fill();
-  ctx.restore();
-  if (bulle) texte(bulle, W / 2, 22, 24, "#f6d365");
-}
-const copie = (o) => JSON.parse(JSON.stringify(o));
+// ---------- Dessin de la mission (mars.js) ----------
+Mars.init($("#carte"));
+function dessiner(monde) { Mars.montrer(monde); }
 function animer(r) {
-  const numero = ++anim, m = copie(r.monde);
-  let i = 0;
-  dessiner(m, { x: 0, y: 0, d: 0 });
-  return new Promise((fin) => {
-    (function pas() {
-      if (numero !== anim) return fin(false);
-      while (i < r.etapes.length && r.etapes[i].t === "regarde") i++;
-      if (i >= r.etapes.length) return fin(true);
-      const e = r.etapes[i++];
-      if (e.t === "prend") m.cristaux = m.cristaux.filter(c => c[0] !== e.x || c[1] !== e.y);
-      if (e.t === "ouvre") m.portes = m.portes.filter(c => c[0] !== e.porte[0] || c[1] !== e.porte[1]);
-      dessiner(m, e, e.t === "dit" ? e.msg : e.t === "ouvre" ? "porte ouverte" : "");
-      setTimeout(pas, e.t === "dit" ? 450 : 170);
-    })();
-  });
+  const numero = ++anim;
+  Mars.montrer(r.monde);
+  return Mars.jouer(r.etapes, () => numero === anim);
 }
 
 // ---------- Éditeur : numéros de ligne, erreurs expliquées ----------
@@ -360,6 +373,8 @@ async function ouvrir(id) {
   const i = serie.exos.findIndex(e => e.id === id), e = serie.exos[i];
   $("#qui").textContent = serie.titre + (equipe && serie.mode === "td" ? " · au clavier : " + prenom(equipe.eleves[i % equipe.eleves.length]) : "");
   $("#consigne").innerHTML = "<h2>" + (i + 1) + ". " + infos.titre + (e.points ? " <span class='doux'>(" + e.points + " points · environ " + e.minutes + " min)</span>" : "") + "</h2>" + infos.consigne;
+  if (infos.histoire) $("#consigne").prepend(el("p", { class: "journal", texte: infos.histoire }));
+  if (infos.objectif && serie.mode === "libre") $("#consigne").append(el("p", { class: "doux etoiles-but", texte: "★★★ si le programme fait " + infos.objectif + " lignes ou moins (sans compter les commentaires)." }));
   zone.value = relire(serie.prefixe + "-" + id, null) ?? infos.depart;
   marques.ko = marques.indice = null; numeroter(); afficherIndice(null);
   $("#carte").hidden = infos.type !== "robot"; $("#memo-robot").hidden = infos.type !== "robot"; $("#images").hidden = infos.type !== "image";
@@ -402,7 +417,15 @@ $("#lancer").onclick = async () => {
       else { tableTests(r.essais, r.entete); if (infos.type === "image") peindre($("#apres"), infos.scene, r.image); }
     }
     if (moi === jeton) {
-      if (!r.erreur) { marquer("ko", null); dire((infos.type === "robot" ? "Niveau réussi." : "Tous les tests sont bons.") + (s.mode === "td" ? " Changez de clavier pour l'exercice suivant." : ""), "ok"); }
+      if (!r.erreur) {
+        marquer("ko", null);
+        let txt = (infos.type === "robot" ? "Mission réussie." : "Tous les tests sont bons.") + (s.mode === "td" ? " Changez de clavier pour l'exercice suivant." : "");
+        if (r.etoiles && s.mode === "libre") {
+          const et = relire("snt-etoiles", {}); et[id] = Math.max(et[id] || 0, r.etoiles); garder("snt-etoiles", et);
+          txt = "★".repeat(r.etoiles) + "☆".repeat(3 - r.etoiles) + "  " + txt + (r.etoiles < 3 ? " Pour 3 étoiles : " + r.objectif + " lignes ou moins." : "");
+        }
+        dire(txt, "ok");
+      }
       else { expliquerErreur(r); if (s.mode === "libre" && ++essais >= 3 && infos.solution) { $("#solution").hidden = false; $("#solution pre").textContent = infos.solution; } }
     }
   } catch (e) {

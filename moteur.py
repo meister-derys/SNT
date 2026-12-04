@@ -10,6 +10,8 @@ class Plan:
         self.x = self.y = self.d = 0
         self.sol = {(0, 0)}
         self.cristaux, self.balises, self.portes = set(), {}, {}
+        self.pads, self.devils, self.crevasses, self.leviers = set(), [], {}, {}
+        self.energie = None
     def marche(self, n):
         for _ in range(n):
             self.x += DIRS[self.d][0]; self.y += DIRS[self.d][1]
@@ -18,47 +20,95 @@ class Plan:
     def dr(self): self.d = (self.d + 1) % 4
     def cristal(self): self.cristaux.add((self.x, self.y))
     def balise(self, v): self.balises[(self.x, self.y)] = v
+    def pad(self): self.pads.add((self.x, self.y))
+    def levier(self, lid): self.leviers[(self.x, self.y)] = lid
+    def crevasse(self, lid): self.crevasses[(self.x, self.y)] = lid
+    def tourbillon(self, phase):
+        """Tourbillon qui traverse le chemin, perpendiculairement, à la case suivante."""
+        cx, cy = self.x + DIRS[self.d][0], self.y + DIRS[self.d][1]
+        px, py = DIRS[(self.d + 1) % 4]
+        aller = [(cx + k * px, cy + k * py) for k in range(-2, 3)]
+        boucle = aller + aller[-2:0:-1]
+        self.devils.append(boucle[phase % len(boucle):] + boucle[:phase % len(boucle)])
 
 class Monde:
     def __init__(self, p):
-        self.sol = p.sol
+        self.crevasses = dict(p.crevasses)
+        self.sol = set(p.sol) - set(self.crevasses)
         self.base = (p.x, p.y)
         self.cristaux = set(p.cristaux)
         self.balises = dict(p.balises)
         self.portes = dict(p.portes)     # case -> code attendu
+        self.pads, self.leviers = set(p.pads), dict(p.leviers)
+        self.devils = [list(c) for c in p.devils]
+        self.emax = self.energie = p.energie
         self.x = self.y = self.d = 0
+        self.t = 0
         self.etapes = []
         self.depart = self.dessin()
     def dessin(self):
         return {"sol": sorted(self.sol), "base": self.base, "cristaux": sorted(self.cristaux),
                 "balises": [[k[0], k[1], v] for k, v in self.balises.items()],
-                "portes": sorted(self.portes)}
+                "portes": sorted(self.portes), "pads": sorted(self.pads),
+                "crevasses": sorted(self.crevasses), "leviers": sorted(self.leviers),
+                "devils": self.devils, "energie": self.emax}
+    def tourbillons(self, t):
+        return [c[t % len(c)] for c in self.devils]
     def note(self, **k):
-        if len(self.etapes) > 600:
+        if len(self.etapes) > 900:
             raise Echec("Trop d'actions : une boucle ne s'arrête sans doute jamais.")
-        k.update(x=self.x, y=self.y, d=self.d)
+        k.update(x=self.x, y=self.y, d=self.d, temps=self.t, e=self.energie)
         self.etapes.append(k)
+    def tic(self):
+        self.t += 1
+        if (self.x, self.y) in self.tourbillons(self.t):
+            self.note(t="choc")
+            raise Echec("Un tourbillon de poussière a renversé le rover.")
     def devant(self):
         return (self.x + DIRS[self.d][0], self.y + DIRS[self.d][1])
     def avancer(self):
         c = self.devant()
+        if c in self.crevasses:
+            raise Echec("Le rover est tombé dans la crevasse.")
         if c not in self.sol:
             raise Echec("Le robot a percuté un rocher.")
         if c in self.portes:
             raise Echec("La porte est fermée : il faut d'abord transmettre le bon code.")
+        if self.emax is not None:
+            if self.energie <= 0:
+                raise Echec("Batterie vide : le rover s'est arrêté.")
+            self.energie -= 1
         self.x, self.y = c
         self.note(t="va")
+        self.tic()
     def gauche(self):
-        self.d = (self.d - 1) % 4; self.note(t="tourne")
+        self.d = (self.d - 1) % 4; self.note(t="tourne"); self.tic()
     def droite(self):
-        self.d = (self.d + 1) % 4; self.note(t="tourne")
+        self.d = (self.d + 1) % 4; self.note(t="tourne"); self.tic()
+    def attendre(self):
+        self.note(t="attend"); self.tic()
     def ramasser(self):
         if (self.x, self.y) not in self.cristaux:
             raise Echec("Il n'y a pas de cristal à ramasser ici.")
-        self.cristaux.remove((self.x, self.y)); self.note(t="prend")
+        self.cristaux.remove((self.x, self.y)); self.note(t="prend"); self.tic()
+    def recharger(self):
+        if (self.x, self.y) not in self.pads:
+            raise Echec("Pas de panneau solaire sous le rover : recharger() ne marche que sur un panneau.")
+        self.energie = self.emax; self.note(t="recharge"); self.tic()
+    def energie_restante(self):
+        return self.energie
+    def activer(self):
+        if (self.x, self.y) not in self.leviers:
+            raise Echec("Il n'y a pas de levier sous le rover.")
+        lid = self.leviers[(self.x, self.y)]
+        ponts = [c for c, l in self.crevasses.items() if l == lid]
+        for c in ponts:
+            del self.crevasses[c]; self.sol.add(c)
+        self.note(t="active", ponts=sorted(ponts)); self.tic()
     def obstacle_devant(self):
         self.note(t="regarde")
-        return self.devant() not in self.sol or self.devant() in self.portes
+        c = self.devant()
+        return c not in self.sol or c in self.portes or c in self.tourbillons(self.t) or c in self.tourbillons(self.t + 1)
     def cristal_ici(self):
         self.note(t="regarde")
         return (self.x, self.y) in self.cristaux
@@ -78,6 +128,7 @@ class Monde:
             raise Echec("Code refusé : %r n'ouvre pas la porte." % (n,))
         del self.portes[proche]
         self.note(t="ouvre", porte=proche)
+        self.tic()
 
 # ---------- Niveaux ----------
 def n1(r):
@@ -160,7 +211,7 @@ NIVEAUX = [
 def nb_lignes(code):
     return sum(1 for l in code.split("\n") if l.strip() and not l.strip().startswith("#"))
 
-ROBOT = "avancer gauche droite ramasser obstacle_devant cristal_ici lire_balise transmettre".split()
+ROBOT = "avancer gauche droite ramasser obstacle_devant cristal_ici lire_balise transmettre recharger attendre activer".split()
 ECRITURE = "Erreur d'écriture."
 ARRET = "Le programme s'est arrêté sur une erreur."
 
@@ -205,6 +256,7 @@ def sans_input(*a):
 def essayer(code, niv, graine):
     m = Monde(niv["gen"](random.Random(graine)))
     env = {n: getattr(m, n) for n in ROBOT}
+    env["energie"] = m.energie_restante
     env["__name__"] = "__main__"
     env["input"] = sans_input
     sortie = io.StringIO()
@@ -483,6 +535,10 @@ def lancer(ident, code, graine):
         if niv["type"] == "robot":
             r = json.loads(jouer_niveau(niv, code, graine))
             r["statut"] = 2 if not r["erreur"] else 1 if r["erreur"].startswith("Le robot est arrivé, mais") else 0
+            if r["statut"] == 2 and niv.get("solution"):
+                but, n = nb_lignes(niv["solution"]), nb_lignes(code)
+                r["etoiles"] = 3 if n <= but else 2 if n <= but + 3 else 1
+                r["objectif"] = but
         elif niv["type"] == "probleme":
             r = probleme(niv, code)
             r["statut"] = 2 if not r["erreur"] else 0

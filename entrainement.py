@@ -278,6 +278,123 @@ for i, m in {"r1": "for.simple", "r2": "fonctions.definir", "r3": "fonctions.par
              "i6": "si.trois", "i7": "for.liste"}.items():
     EXOS[i]["memo"] = m
 
+
+# ---------- Zone Expédition : batterie, tourbillons, ponts ----------
+def t_batterie(r):
+    p = Plan(); p.energie = 6
+    p.marche(6); p.pad(); p.marche(6); p.pad(); return p
+
+def t_panneaux(r):
+    p = Plan(); p.energie = 4; L = r.randint(2, 4) * 4
+    for k in range(1, L + 1):
+        p.marche(1)
+        if k % 4 == 0: p.pad()
+    return p
+
+def t_un_tourbillon(r):
+    p = Plan(); p.marche(3); p.tourbillon(r.randint(0, 7)); p.marche(5); return p
+
+def t_champ(r):
+    p = Plan(); n = r.randint(9, 13); p.balise(n)
+    while True:
+        places = sorted(r.sample(range(1, n - 1), 3))
+        if places[1] - places[0] >= 2 and places[2] - places[1] >= 2: break
+    k = 0
+    for i in range(n):
+        if k < 3 and i == places[k] - 1:
+            p.tourbillon(r.randint(0, 7)); k += 1
+        p.marche(1)
+    return p
+
+def t_pont(r):
+    p = Plan(); p.marche(2); p.levier(1); p.marche(2); p.crevasse(1); p.marche(1); p.crevasse(1); p.marche(1); p.cristal(); p.marche(1); return p
+
+def t_trois_ponts(r):
+    p = Plan()
+    for k in range(3):
+        p.marche(1); p.levier(k); p.marche(1); p.crevasse(k); p.marche(1)
+    return p
+
+def t_grande(r):
+    p = Plan(); p.energie = 5; code = r.randint(10, 99); p.balise(code)
+    p.marche(4); p.pad(); p.marche(1); p.levier(1); p.marche(1); p.crevasse(1); p.marche(1)
+    p.tourbillon(r.randint(0, 7)); p.marche(2); p.pad()
+    p.marche(1); p.portes[(p.x, p.y)] = code; p.marche(1); return p
+
+EXPEDITION = {
+ "x1": R("Batterie faible", t_batterie, "<p>La batterie ne tient que 6 cases. Le rover doit se recharger sur le panneau solaire au milieu du chemin, avec <code>recharger()</code>. 4 lignes au maximum.</p>",
+         "", "for i in range(2):\n    for j in range(6):\n        avancer()\n    recharger()\n", "6 pas, recharger, et on recommence.", "robot.energie", lignes=4),
+ "x2": R("Panneaux solaires", t_panneaux, "<p>Batterie de 4 cases, un panneau toutes les 4 cases, couloir de longueur inconnue. <code>energie()</code> donne ce qui reste dans la batterie.</p>",
+         "", "while not obstacle_devant():\n    if energie() == 0:\n        recharger()\n    avancer()\n", "Avant chaque pas : si energie() vaut 0, recharger.", "robot.energie", hasard=True),
+ "x3": R("Le tourbillon", t_un_tourbillon, "<p>Un tourbillon de poussière traverse le chemin. S'il est devant (ou sur le point d'arriver), <code>obstacle_devant()</code> répond True : il faut alors <code>attendre()</code>. 8 cases jusqu'à la base.</p>",
+         "", "for i in range(8):\n    while obstacle_devant():\n        attendre()\n    avancer()\n", "Avant chaque pas : tant que obstacle_devant(), attendre().", "robot.dangers", hasard=True, lignes=4),
+ "x4": R("Champ de tourbillons", t_champ, "<p>Trois tourbillons cette fois. La balise donne la longueur du chemin.</p>",
+         "n = lire_balise()\n", "n = lire_balise()\nfor i in range(n):\n    while obstacle_devant():\n        attendre()\n    avancer()\n", "Comme avant, mais avec range(n).", "robot.dangers", hasard=True),
+ "x5": R("Le pont", t_pont, "<p>Une crevasse coupe le chemin. Sur le levier, <code>activer()</code> déploie le pont. Ramasse le cristal et va à la base.</p>",
+         "", "avancer()\navancer()\nactiver()\nfor i in range(4):\n    avancer()\nramasser()\navancer()\n", "Le levier est 2 cases devant le rover.", "robot.dangers"),
+ "x6": R("Les trois ponts", t_trois_ponts, "<p>Trois fois le même passage : un levier, une crevasse, une case. 5 lignes au maximum.</p>",
+         "", "for i in range(3):\n    avancer()\n    activer()\n    avancer()\n    avancer()\n", "Écris un passage, puis répète-le.", "robot.dangers", lignes=5),
+ "x7": R("La grande expédition (défi)", t_grande, "<p>Tout à la fois : batterie de 5 cases, deux panneaux, un pont, un tourbillon et une porte dont le code est sur la balise de départ.</p>",
+         "code = lire_balise()\n", "code = lire_balise()\nfor i in range(4):\n    avancer()\nrecharger()\navancer()\nactiver()\nfor i in range(4):\n    while obstacle_devant():\n        attendre()\n    avancer()\nrecharger()\ntransmettre(code)\navancer()\navancer()\n",
+         "Avance pas à pas sur la carte : où sont les panneaux, le levier, le tourbillon, la porte ?", "robot.dangers", hasard=True),
+}
+EXOS.update(EXPEDITION)
+
+# ---------- Journal de bord (histoire) ----------
+JOURNAL = {
+ "b1": "Sol 1. Le rover Ares vient de se poser dans le cratère Jezero. Premier essai des moteurs.",
+ "b2": "Sol 2. La base est derrière un rocher. Il faut apprendre à tourner.",
+ "b3": "Sol 3. Les capteurs repèrent un cristal de glace. La base veut un échantillon.",
+ "b4": "Sol 4. Le chemin longe une falaise.",
+ "b5": "Sol 5. Le terrain monte en escalier vers le bord du cratère.",
+ "f1": "Sol 8. Plaine d'Utopia : une longue ligne droite. Le centre de contrôle demande un programme court.",
+ "f2": "Sol 9. Un filon de cristaux, un sur chaque case.",
+ "f3": "Sol 10. Quatre cristaux aux coins d'un ancien bassin.",
+ "f4": "Sol 11. Une grande pente en marches.",
+ "f5": "Sol 12. Des rochers en créneaux, un cristal sur chacun.",
+ "f6": "Sol 13. Le chemin s'enroule autour d'une butte.",
+ "v1": "Sol 15. Mont Gale. Les sas de la zone sont fermés par des codes écrits sur des balises.",
+ "v2": "Sol 16. Nouveau sas, nouveau calcul.",
+ "v3": "Sol 17. Ce sas utilise deux balises.",
+ "v4": "Sol 18. Le relevé radar donne la longueur du couloir.",
+ "v5": "Sol 19. Trois tronçons, une porte au bout.",
+ "s1": "Sol 22. Valles Marineris. Les cristaux ne sont jamais au même endroit.",
+ "s2": "Sol 23. Un chemin en U au fond du canyon.",
+ "s3": "Sol 24. Un carrefour. La balise indique la bonne route.",
+ "s4": "Sol 25. Trois routes possibles.",
+ "w1": "Sol 28. Bassin d'Hellas. La tempête brouille le radar : on ne connaît plus les distances.",
+ "w2": "Sol 29. Deux couloirs dans la poussière.",
+ "w3": "Sol 30. Le sas demande la distance parcourue.",
+ "w4": "Sol 31. Cristaux éparpillés par le vent.",
+ "w5": "Sol 32. Le sas veut savoir combien de cristaux le rover transporte.",
+ "x1": "Sol 35. Expédition vers Olympus Mons. La batterie a souffert de la tempête.",
+ "x2": "Sol 36. Une piste équipée de panneaux solaires.",
+ "x3": "Sol 37. Un tourbillon de poussière balaie le chemin.",
+ "x4": "Sol 38. Le vent se lève : trois tourbillons.",
+ "x5": "Sol 39. Une crevasse. Un ancien levier commande un pont.",
+ "x6": "Sol 40. Trois crevasses de suite.",
+ "x7": "Sol 41. Dernière étape avant le sommet d'Olympus Mons.",
+ "r1": "Mission TD. Rappel des bases avant de construire ses propres instructions.",
+ "r2": "Mission TD. Un escalier : toujours le même mouvement.",
+ "r3": "Mission TD. Des couloirs de longueurs différentes.",
+ "r4": "Mission TD. La spirale du cratère.",
+ "r5": "Mission TD. Les balises donnent les longueurs.",
+ "r6": "Mission TD. Les sas calculent leur code.",
+ "r7": "Mission TD. Plus de balises, il faut mesurer.",
+ "r8": "Mission TD. La grande récolte.",
+}
+for k, v in JOURNAL.items():
+    EXOS[k]["histoire"] = v
+
+ZONES = [
+ ("Cratère Jezero", ["b1", "b2", "b3", "b4", "b5"]),
+ ("Plaine d'Utopia", ["f1", "f2", "f3", "f4", "f5", "f6"]),
+ ("Mont Gale", ["v1", "v2", "v3", "v4", "v5"]),
+ ("Valles Marineris", ["s1", "s2", "s3", "s4"]),
+ ("Bassin d'Hellas", ["w1", "w2", "w3", "w4", "w5"]),
+ ("Olympus Mons", ["x1", "x2", "x3", "x4", "x5", "x6", "x7"]),
+]
+
 CHAPITRES = [
  ("Premiers pas", "Instructions dans l'ordre, print.", ["b1", "b2", "b3", "b4", "b5", "p1", "p2", "p3"]),
  ("Variables", "Variables, input, calculs.", ["v1", "v2", "v3", "p4", "p5", "p6", "p7", "v4", "v5"]),
@@ -285,6 +402,7 @@ CHAPITRES = [
  ("Conditions", "if, else, elif.", ["s1", "p13", "p14", "s2", "p15", "s3", "p16", "s4", "p17"]),
  ("Boucle while", "while.", ["w1", "w2", "p18", "w3", "p19", "p20", "w4", "p21", "w5"]),
  ("Fonctions", "def, paramètres, return.", ["e7", "e1", "e2", "e3", "e4", "e5", "e6"]),
+ ("Expédition", "Batterie, tourbillons, ponts.", ["x1", "x2", "x3", "x4", "x5", "x6", "x7"]),
  ("Défis", "Plus difficile.", ["p22", "p23"]),
 ]
 ENTRAINEMENT = [i for _, _, ids in CHAPITRES for i in ids]
@@ -417,11 +535,14 @@ def catalogue():
     t = lambda i: {"id": i, "titre": EXOS[i]["titre"], "type": EXOS[i]["type"]}
     return json.dumps({"tds": [dict(num=d["num"], titre=d["titre"], but=d["but"], exos=[dict(t(i), points=p, minutes=m) for i, p, m in d["exos"]]) for d in TDS],
                        "entrainement": [t(i) for i in ENTRAINEMENT],
-                       "chapitres": [dict(titre=a, but=b, exos=[t(i) for i in ids]) for a, b, ids in CHAPITRES]})
+                       "chapitres": [dict(titre=a, but=b, exos=[t(i) for i in ids]) for a, b, ids in CHAPITRES],
+                       "zones": [dict(titre=a, exos=[t(i) for i in ids]) for a, ids in ZONES]})
 
 def fiche(ident, graine):
     n = EXOS[ident]
-    d = {k: n.get(k) for k in ("type", "titre", "consigne", "depart", "lignes", "aide", "solution", "memo")}
+    d = {k: n.get(k) for k in ("type", "titre", "consigne", "depart", "lignes", "aide", "solution", "memo", "histoire")}
+    if n.get("solution") and n["type"] == "robot":
+        d["objectif"] = nb_lignes(n["solution"])
     if n["type"] == "robot":
         d["monde"] = Monde(n["gen"](random.Random(graine))).depart
     if n["type"] == "image":
