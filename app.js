@@ -233,7 +233,7 @@ function listeEntrainement() {
   montrer("liste");
 }
 // Carte de la campagne : une zone = une série de missions robot, étoiles gardées dans le navigateur
-const POS_ZONES = [[70, 215], [175, 120], [285, 200], [385, 105], [480, 190], [550, 70]];
+const POS_ZONES = [[70, 198], [175, 105], [285, 185], [385, 90], [480, 172], [550, 55]];
 function carteMars(z) {
   const et = relire("snt-etoiles", {}), faits = relire("snt-libre-faits", {});
   const bilan = cat.zones.map(zn => ({ et: zn.exos.reduce((s, e) => s + (et[e.id] || 0), 0), max: 3 * zn.exos.length, faits: zn.exos.filter(e => faits[e.id] === 2).length }));
@@ -251,16 +251,17 @@ function carteMars(z) {
     const [x, y] = POS_ZONES[i], b = bilan[i], fini = b.faits === zn.exos.length, entame = b.faits > 0;
     const coul = fini ? "#3f9e5a" : entame ? "#e0a030" : "#5b4a44";
     svg += `<g class="zone${i === choisie ? " choisie" : ""}" data-zone="${i}" tabindex="0" role="button" aria-label="${zn.titre}">`
-      + `<rect x="${x - 55}" y="${y - 26}" width="110" height="90" fill="transparent"/>`
+      + `<rect x="${x - 55}" y="${y - 26}" width="110" height="104" fill="transparent"/>`
       + `<circle cx="${x}" cy="${y}" r="${i === choisie ? 22 : 18}" fill="${coul}" stroke="#fff" stroke-width="${i === choisie ? 4 : 2}"/>`
       + `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="17" font-weight="700" fill="#fff">${i + 1}</text>`
       + `<text x="${x}" y="${y + 40}" text-anchor="middle" font-size="13" font-weight="600" fill="#fff" stroke="#5a2414" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${zn.titre}</text>`
-      + `<text x="${x}" y="${y + 56}" text-anchor="middle" font-size="12" fill="#ffd98a" stroke="#5a2414" stroke-width="4" paint-order="stroke" stroke-linejoin="round">★ ${b.et} / ${b.max}</text></g>`;
+      + `<text x="${x}" y="${y + 55}" text-anchor="middle" font-size="12" font-style="italic" fill="#f4e4d8" stroke="#5a2414" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${zn.notion}</text>`
+      + `<text x="${x}" y="${y + 71}" text-anchor="middle" font-size="12" fill="#ffd98a" stroke="#5a2414" stroke-width="4" paint-order="stroke" stroke-linejoin="round">★ ${b.et} / ${b.max}</text></g>`;
   });
   svg += `<text x="606" y="268" text-anchor="end" font-size="13" fill="#fff" opacity=".85">★ ${total} / ${maxi}</text></svg>`;
   const carte = el("div", { class: "mars-carte" }); carte.innerHTML = svg;
   const zn = cat.zones[choisie], et2 = et;
-  const missions = el("div", { class: "mars-zone" }, el("h3", { texte: (choisie + 1) + ". " + zn.titre }));
+  const missions = el("div", { class: "mars-zone" }, el("h3", { texte: (choisie + 1) + ". " + zn.titre + " · " + zn.notion }));
   const ligne = el("ol", { class: "missions" });
   zn.exos.forEach((e, k) => {
     const n = et2[e.id] || 0, ok = faits[e.id] === 2;

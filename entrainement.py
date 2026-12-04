@@ -387,18 +387,18 @@ for k, v in JOURNAL.items():
     EXOS[k]["histoire"] = v
 
 ZONES = [
- ("Cratère Jezero", ["b1", "b2", "b3", "b4", "b5"]),
- ("Plaine d'Utopia", ["f1", "f2", "f3", "f4", "f5", "f6"]),
- ("Mont Gale", ["v1", "v2", "v3", "v4", "v5"]),
- ("Valles Marineris", ["s1", "s2", "s3", "s4"]),
- ("Bassin d'Hellas", ["w1", "w2", "w3", "w4", "w5"]),
- ("Olympus Mons", ["x1", "x2", "x3", "x4", "x5", "x6", "x7"]),
+ ("Cratère Jezero", "Instructions", ["b1", "b2", "b3", "b4", "b5"]),
+ ("Plaine d'Utopia", "Boucle for", ["f1", "f2", "f3", "f4", "f5", "f6"]),
+ ("Mont Gale", "Variables", ["v1", "v2", "v3", "v4", "v5"]),
+ ("Valles Marineris", "Conditions if", ["s1", "s2", "s3", "s4"]),
+ ("Bassin d'Hellas", "Boucle while", ["w1", "w2", "w3", "w4", "w5"]),
+ ("Olympus Mons", "Tout mélangé", ["x1", "x2", "x3", "x4", "x5", "x6", "x7"]),
 ]
 
 CHAPITRES = [
  ("Premiers pas", "Instructions dans l'ordre, print.", ["b1", "b2", "b3", "b4", "b5", "p1", "p2", "p3"]),
- ("Variables", "Variables, input, calculs.", ["v1", "v2", "v3", "p4", "p5", "p6", "p7", "v4", "v5"]),
- ("Boucle for", "for et range.", ["f1", "f2", "f3", "f4", "p8", "p9", "p10", "p11", "f5", "p12", "f6"]),
+ ("Variables", "Variables, input, calculs.", ["v1", "v2", "v3", "p4", "p5", "p6", "p7"]),
+ ("Boucle for", "for et range.", ["f1", "f2", "f3", "f4", "p8", "p9", "p10", "p11", "v4", "f5", "p12", "v5", "f6"]),
  ("Conditions", "if, else, elif.", ["s1", "p13", "p14", "s2", "p15", "s3", "p16", "s4", "p17"]),
  ("Boucle while", "while.", ["w1", "w2", "p18", "w3", "p19", "p20", "w4", "p21", "w5"]),
  ("Fonctions", "def, paramètres, return.", ["e7", "e1", "e2", "e3", "e4", "e5", "e6"]),
@@ -536,7 +536,7 @@ def catalogue():
     return json.dumps({"tds": [dict(num=d["num"], titre=d["titre"], but=d["but"], exos=[dict(t(i), points=p, minutes=m) for i, p, m in d["exos"]]) for d in TDS],
                        "entrainement": [t(i) for i in ENTRAINEMENT],
                        "chapitres": [dict(titre=a, but=b, exos=[t(i) for i in ids]) for a, b, ids in CHAPITRES],
-                       "zones": [dict(titre=a, exos=[t(i) for i in ids]) for a, ids in ZONES]})
+                       "zones": [dict(titre=a, notion=n, exos=[t(i) for i in ids]) for a, n, ids in ZONES]})
 
 def fiche(ident, graine):
     n = EXOS[ident]
