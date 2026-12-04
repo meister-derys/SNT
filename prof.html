@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="style.css">
+<title>Atelier Python : professeur</title>
+</head>
+<body>
+<main class="page">
+  <div class="entete"><h1>Espace professeur</h1><a href="index.html">Côté élèves</a></div>
+  <form class="carte" id="acces">
+    <div class="rangee"><input type="password" id="mdp" placeholder="Mot de passe professeur" autocomplete="current-password" required><button class="principal">Entrer</button></div>
+  </form>
+  <div id="message" class="message" hidden></div>
+  <div id="tableau" hidden>
+    <section class="carte">
+      <h2>Lancer un TD</h2>
+      <div class="rangee">
+        <select id="groupe" aria-label="Groupe"></select>
+        <select id="td" aria-label="TD"></select>
+        <label>Durée (min) <input id="minutes" type="number" value="55" min="5" max="180" style="width:100px"></label>
+        <button class="principal" id="lancer">Lancer</button>
+      </div>
+      <p class="doux" id="but"></p>
+    </section>
+    <section class="carte">
+      <h2>Séances</h2>
+      <div class="rangee"><select id="seance" aria-label="Séance"></select><button id="terminer">Terminer ce TD maintenant</button></div>
+      <p class="doux" id="etat"></p>
+      <div class="tableau"><table id="notes"></table></div>
+      <div class="rangee" style="margin-top:10px"><button class="principal" id="publier">Publier les notes dans le Sheet</button><button id="csv">Télécharger en CSV</button></div>
+    </section>
+    <section class="carte"><h2>Programmes des équipes</h2><div id="programmes"></div></section>
+    <section class="carte">
+      <h2>Élèves et identifiants Py-Rates</h2>
+      <p>Code de classe à écrire au tableau : <span class="code-classe" id="code-classe"></span> <span class="doux">(modifiable dans l'onglet Reglages du tableur)</span></p>
+      <p class="doux">Les identifiants viennent de la colonne « Identifiant » de votre tableur ; quand un élève modifie le sien sur le site, la colonne est mise à jour et l'ancien est gardé à côté. Pour suivre une partie dans votre espace Py-Rates : « Rattacher une partie existante », avec l'identifiant.</p>
+      <div class="rangee"><button id="copier-ids">Copier la liste (nom + identifiant)</button><span id="copie" class="doux"></span></div>
+      <div class="tableau" style="margin-top:10px"><table id="etat-eleves"></table></div>
+    </section>
+  </div>
+</main>
+<script src="config.js"></script>
+<script src="commun.js"></script>
+<script src="prof.js"></script>
+</body>
+</html>

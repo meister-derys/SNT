@@ -1,0 +1,106 @@
+let mdp = "", cat, etat, detail = null, notes = [], decalage = 0, occupe = false;
+const dire = (t, c = "") => { $("#message").hidden = !t; $("#message").textContent = t; $("#message").className = "message " + c; };
+const prof = (a, d = {}) => api("prof." + a, { mdp, ...d });
+const fr = (n) => String(n).replace(".", ",");
+const GRAINE = 20261204;
+const proteger = (f) => async (...a) => { try { await f(...a); } catch (e) { dire(e.message, "ko"); } };
+const nomTd = (n) => "TD " + n + " : " + cat.tds.find(t => t.num === n).titre;
+
+$("#acces").onsubmit = proteger(async (ev) => {
+  ev.preventDefault(); mdp = $("#mdp").value; dire("Connexion et chargement de Python…");
+  await prof("etat");
+  await lancerPython(); cat = await demander("catalogue", [], 10000);
+  $("#td").textContent = ""; cat.tds.forEach(t => $("#td").append(el("option", { value: t.num, texte: nomTd(t.num) })));
+  $("#td").onchange = () => { const t = cat.tds.find(t => t.num === +$("#td").value); $("#but").textContent = t.but + " " + t.exos.length + " exercices, environ " + t.exos.reduce((a, e) => a + e.minutes, 0) + " minutes pour un élève moyen."; }; $("#td").onchange();
+  await actualiser(true);
+  $("#acces").hidden = true; $("#tableau").hidden = false; dire("");
+});
+async function actualiser(derniere) {
+  etat = await prof("etat"); decalage = etat.maintenant - Date.now();
+  const g = $("#groupe"), garde = g.value; g.textContent = "";
+  for (const [nom, n] of Object.entries(etat.groupes)) g.append(el("option", { value: nom, texte: nom + " (" + n + " élèves)" }));
+  if (garde) g.value = garde;
+  const s = $("#seance"), choisie = derniere ? null : s.value; s.textContent = "";
+  [...etat.seances].reverse().forEach(x => s.append(el("option", { value: x.id, texte: x.groupe + " · TD " + x.td + " · " + quandFr(x.debut) })));
+  if (choisie) s.value = choisie;
+  afficherEleves();
+  await charger();
+}
+// la liste du tableur, avec les identifiants Py-Rates à jour
+function afficherEleves() {
+  $("#code-classe").textContent = etat.classe || "?";
+  const t = $("#etat-eleves"); if (t.contains(document.activeElement)) return; t.textContent = "";
+  t.append(el("tr", {}, ...["Élève", "Groupe", "Identifiant Py-Rates", "Modifié par l'élève"].map(x => el("th", { texte: x }))));
+  for (const e of etat.eleves) {
+    const choix = el("select", { "aria-label": "Groupe de " + e.eleve }, el("option", { value: "", texte: "—" }), ...Object.keys(etat.groupes).map(g => el("option", { value: g, texte: g })));
+    choix.value = e.groupe;
+    choix.onchange = proteger(async () => { await prof("groupe", { code: e.code, groupe: choix.value }); choix.blur(); await actualiser(); });
+    t.append(el("tr", {}, el("td", { class: "gauche", texte: e.eleve }), el("td", {}, choix), el("td", {}, e.identifiant ? el("code", { texte: e.identifiant }) : el("span", { class: "doux", texte: "aucun" })),
+      el("td", { class: "gauche doux", texte: e.modifie ? quandFr(e.modifie) + (e.ancien ? " (avant : " + e.ancien + ")" : "") : "" })));
+  }
+}
+$("#copier-ids").onclick = async () => {
+  const t = etat.eleves.map(e => [e.eleve, e.groupe, e.identifiant].join("\t")).join("\n");
+  try { await navigator.clipboard.writeText(t); $("#copie").textContent = "Copié : collez dans un tableur."; } catch { $("#copie").textContent = "Copie impossible ici : les identifiants sont aussi dans votre tableur."; }
+};
+// correction automatique : chaque programme reçu est exécuté de nouveau ici
+async function verifier() {
+  const aFaire = detail.rendus.filter(r => r.verifie === null), verifs = [];
+  for (const r of aFaire) {
+    $("#etat").textContent = "Correction automatique : " + (verifs.length + 1) + " / " + aFaire.length;
+    try { r.verifie = (await demander("lancer", [r.exo, r.programme, GRAINE], 8000)).statut; }
+    catch { r.verifie = 0; await lancerPython(); }
+    verifs.push({ equipe: r.equipe, exo: r.exo, maj: r.maj, statut: r.verifie });
+  }
+  if (verifs.length) await prof("verifier", { seance: detail.seance.id, verifs });
+}
+async function charger() {
+  const id = $("#seance").value;
+  if (!id) { detail = null; $("#notes").textContent = ""; $("#etat").textContent = "Aucune séance pour le moment."; return; }
+  if (occupe) return;
+  occupe = true;
+  try { detail = await prof("rendus", { seance: id }); decalage = detail.maintenant - Date.now(); await verifier(); afficher(); }
+  finally { occupe = false; }
+}
+function afficher() {
+  const s = detail.seance, td = cat.tds.find(t => t.num === s.td), total = td.exos.reduce((a, e) => a + e.points, 0), enCours = Date.now() + decalage < s.fin;
+  $("#etat").textContent = (enCours ? "🟢 En cours, fin " + quandFr(s.fin) : "Terminé " + quandFr(s.fin) + " · corrigé ouvert aux élèves " + quandFr(s.fin + 86400000)) + " · " + new Set(detail.rendus.map(r => r.equipe)).size + " équipe(s)";
+  $("#terminer").disabled = !enCours;
+  const t = $("#notes"); if (t.contains(document.activeElement)) return; t.textContent = "";
+  t.append(el("tr", {}, ...["Élève", "Équipe", ...td.exos.map((_, i) => "Ex " + (i + 1)), "Équipe /20", "+ / −", "Note /20"].map(x => el("th", { texte: x }))));
+  const equipes = [...new Set(detail.rendus.map(r => r.equipe))];
+  notes = [];
+  [...detail.eleves].sort((a, b) => a.eleve.localeCompare(b.eleve, "fr")).forEach(e => {
+    const eq = equipes.find(k => k.split("+").includes(e.code));
+    const pts = td.exos.map(x => { const r = detail.rendus.find(r => r.equipe === eq && r.exo === x.id), st = r ? r.verifie : 0; return st === 2 ? x.points : st === 1 ? x.points / 2 : 0; });
+    const base = eq ? Math.round(pts.reduce((a, b) => a + b, 0) / total * 40) / 2 : null, aj = detail.ajustements[e.code] || 0;
+    const note = base === null ? null : Math.min(20, Math.max(0, base + aj));
+    const champ = el("input", { type: "number", step: "0.5", value: aj, "aria-label": "Ajustement " + e.eleve });
+    champ.onchange = proteger(async () => { detail.ajustements[e.code] = +champ.value || 0; await prof("ajuster", { seance: s.id, code: e.code, points: +champ.value || 0 }); champ.blur(); afficher(); });
+    t.append(el("tr", {}, el("td", { class: "gauche", texte: e.eleve }), el("td", { texte: eq ? equipes.indexOf(eq) + 1 : "—" }),
+      ...pts.map(p => el("td", { texte: eq ? fr(p) : "" })), el("td", { texte: base === null ? "absent ?" : fr(base) }), el("td", {}, base !== null && champ), el("td", { texte: note === null ? "" : fr(note) })));
+    if (note !== null) notes.push({ eleve: e.eleve, note });
+  });
+  const p = $("#programmes"), ouverts = [...p.querySelectorAll("details")].map(d => d.open); p.textContent = "";
+  equipes.forEach((k, i) => {
+    const noms = detail.eleves.filter(e => k.split("+").includes(e.code)).map(e => e.eleve).join(", ");
+    const d = el("details", {}, el("summary", { texte: "Équipe " + (i + 1) + " : " + noms }));
+    td.exos.forEach(x => { const r = detail.rendus.find(r => r.equipe === k && r.exo === x.id); if (r) d.append(el("p", { texte: x.titre + " : " + ["non réussi", "à moitié (consigne non respectée)", "réussi"][r.verifie] }), el("pre", { texte: r.programme })); });
+    d.open = !!ouverts[i]; p.append(d);
+  });
+}
+$("#lancer").onclick = proteger(async () => {
+  if (!confirm("Lancer " + nomTd(+$("#td").value) + " pour " + $("#groupe").value + " ?")) return;
+  await prof("lancer", { groupe: $("#groupe").value, td: +$("#td").value, minutes: +$("#minutes").value });
+  dire("TD lancé : sur leur page, les élèves voient apparaître « Commencer le TD ».", "ok"); await actualiser(true);
+});
+$("#terminer").onclick = proteger(async () => { if (confirm("Terminer ce TD maintenant ?")) { await prof("terminer", { seance: $("#seance").value }); await actualiser(); } });
+$("#seance").onchange = proteger(charger);
+$("#publier").onclick = proteger(async () => { if (!detail) return; await charger(); await prof("publier", { seance: detail.seance.id, notes }); dire(notes.length + " notes écrites dans l'onglet Notes.", "ok"); });
+$("#csv").onclick = () => {
+  if (!detail) return;
+  const c = (x) => '"' + String(x).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
+  const l = [["Groupe", "TD", "Élève", "Note /20"], ...notes.map(n => [detail.seance.groupe, detail.seance.td, n.eleve, fr(n.note)])];
+  el("a", { href: URL.createObjectURL(new Blob(["﻿" + l.map(r => r.map(c).join(";")).join("\r\n")], { type: "text/csv" })), download: "notes_TD" + detail.seance.td + ".csv" }).click();
+};
+setInterval(() => { if (detail && !document.hidden && Date.now() + decalage < detail.seance.fin + 180000) charger().catch(e => dire(e.message, "ko")); }, 20000);
