@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<link rel="stylesheet" href="style.css?v=20261204c">
+<link rel="stylesheet" href="style.css?v=20261204e">
 <title>Atelier Python SNT</title>
 </head>
 <body>
+<header class="barre"><span><b>SNT</b> · Python</span><span>DERYS</span></header>
 <main id="accueil" class="page etroit">
-  <h1>Atelier Python</h1>
-  <p class="doux">Après Py-Rates, on apprend à fabriquer ses propres outils.</p>
+  <h1>Python en SNT</h1>
   <section class="carte" id="etape-classe">
     <h2>En classe</h2>
     <form id="form-classe">
-      <p>Tape le code de la classe, écrit au tableau.</p>
+      <p>Code écrit au tableau :</p>
       <div class="rangee">
         <input id="classe" class="code" maxlength="8" placeholder="Code de classe" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" required>
         <button class="principal" type="submit">Entrer</button>
@@ -29,13 +29,15 @@
   </section>
   <section class="carte" id="etape-noms" hidden>
     <div class="entete"><h2 id="titre-noms"></h2><button type="button" class="lien" id="autre-groupe">Changer de groupe</button></div>
-    <p class="doux">Touche ton nom, puis celui de ton ou tes coéquipiers (trois au maximum).</p>
+    <p class="doux">Choisis ton prénom et celui de ton ou tes coéquipiers (3 au maximum).</p>
     <div id="noms" class="grille"></div>
     <p><button class="principal large" type="button" id="valider-noms" disabled>C'est moi</button></p>
   </section>
   <div id="info" class="message" hidden></div>
-  <button class="choix" id="aller-entrainement"><b>M'entraîner chez moi</b><span>Sans connexion et sans note, avec des indices.</span></button>
-  <p class="doux">DERYS · <a href="prof.html">Espace professeur</a></p>
+  <h2 class="titre-section">Hors TD</h2>
+  <button class="choix" id="aller-entrainement"><b>Entraînement</b><span>Niveaux avec le robot et problèmes. Pas de note.</span></button>
+  <button class="choix" id="aller-memo"><b>Mémo Python</b><span>Les notions, avec un modèle et un exemple.</span></button>
+  <p class="pied"><a href="prof.html">Espace professeur</a></p>
 </main>
 
 <main id="espace" class="page etroit" hidden>
@@ -70,24 +72,14 @@
       <canvas id="carte" width="720" height="520" hidden></canvas>
       <div id="images" class="images" hidden><figure style="margin:0"><canvas id="avant"></canvas><figcaption class="doux">Image de départ</figcaption></figure><figure style="margin:0"><canvas id="apres"></canvas><figcaption class="doux">Avec ta fonction</figcaption></figure></div>
       <div id="tests" class="tableau"></div>
-      <details id="aide"><summary>Un coup de pouce</summary><p></p></details>
+      <div class="rangee aides">
+        <button type="button" id="btn-aide" class="aide-btn">Aide</button>
+        <button type="button" id="btn-exemple" class="aide-btn">Exemple</button>
+        <button type="button" id="btn-memo" class="aide-btn">Mémo</button>
+      </div>
+      <div id="aide" class="bulle" hidden></div>
       <details id="solution" hidden><summary>Voir une solution</summary><pre></pre></details>
       <details id="memo-robot"><summary>Commandes du robot</summary><p><code>avancer()</code> <code>gauche()</code> <code>droite()</code> <code>ramasser()</code><br><code>obstacle_devant()</code> et <code>cristal_ici()</code> répondent True ou False<br><code>lire_balise()</code> donne le nombre sous le robot<br><code>transmettre(nombre)</code> envoie un code à la porte</p></details>
-      <details><summary>Mémo Python</summary><pre>def aire(l, L):        # définir : def, nom, (paramètres), :
-    return l * L       # décalé de 4 espaces : répondre
-
-a = aire(3, 4)         # appeler, collé à gauche
-
-if a &gt; 10:             # choisir : if, condition, :
-    print("grand")
-else:
-    print("petit")
-
-for i in range(5):     # répéter 5 fois
-    print(i)
-
-while a &lt; 100:         # répéter tant que...
-    a = a * 2</pre></details>
     </section>
     <section class="carte">
       <div class="editeur"><pre id="numeros" aria-hidden="true"></pre><textarea id="code" wrap="off" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Ton programme Python"></textarea></div>
@@ -96,14 +88,21 @@ while a &lt; 100:         # répéter tant que...
         <div id="touches"></div>
         <div class="rangee"><button class="principal" id="lancer" disabled>▶ Exécuter</button><button id="raz">Recommencer</button></div>
       </div>
-      <div id="message" class="message" aria-live="polite">Python se prépare…</div>
+      <div id="message" class="message" aria-live="polite">Chargement de Python…</div>
       <p id="envoi" class="doux" aria-live="polite"></p>
       <pre id="sortie" hidden></pre>
     </section>
   </div>
 </main>
-<script src="config.js?v=20261204c"></script>
-<script src="commun.js?v=20261204c"></script>
-<script src="app.js?v=20261204c"></script>
+<div id="memo" class="voile" hidden role="dialog" aria-modal="true" aria-labelledby="memo-titre">
+  <div class="feuille">
+    <div class="memo-tete"><button type="button" id="memo-retour" hidden>‹ Notions</button><b id="memo-titre">Mémo Python</b><button type="button" id="memo-fermer" aria-label="Fermer le mémo">✕</button></div>
+    <div id="memo-contenu"></div>
+  </div>
+</div>
+<script src="memo.js?v=20261204e"></script>
+<script src="config.js?v=20261204e"></script>
+<script src="commun.js?v=20261204e"></script>
+<script src="app.js?v=20261204e"></script>
 </body>
 </html>

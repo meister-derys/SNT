@@ -182,7 +182,14 @@ def ligne_fautive(code, i):
             return diag(code, n, "Python ne connaît pas le symbole « %s »." % faux, "Utilise %s." % bon, brut.replace(faux, bon))
     m = re.search(r"([\w\])]+)\s+[xX]\s+([\w(]+)", s)
     if m and not re.match(r"\s*(for|def)\b", s):
-        return diag(code, n, "La lettre x ne veut pas dire « multiplié par ».", "La multiplication s'écrit avec *.", brut.replace(m.group(0), "%s * %s" % m.groups(), 1))
+        fixe = brut
+        while re.search(r"([\w\])]+)\s+[xX]\s+([\w(]+)", fixe):
+            fixe = re.sub(r"([\w\])]+)\s+[xX]\s+([\w(]+)", r"\1 * \2", fixe, 1)
+        return diag(code, n, "La lettre x ne veut pas dire « multiplié par ».", "La multiplication s'écrit avec *.", fixe)
+    m = re.match(r"(\s*print\()\s*([^\W\d][\w'’]*(?:\s+[^\W\d][\w'’]*)+)\s*\)\s*$", s)
+    if m and not any(k in m.group(2).split() for k in ("and", "or", "not", "in", "is", "if", "else")):
+        return diag(code, n, "Il manque des guillemets autour du texte.", "Un texte à afficher s'écrit entre guillemets ; sans guillemets, Python cherche des variables.",
+                    '%s"%s")' % (m.group(1), m.group(2)))
     m = re.search(r"(?<![\w.])(\d+)([a-df-hik-zA-DF-HIK-Z]\w*|\()", s)
     if m:
         return diag(code, n, "Il manque un signe entre %s et la suite." % m.group(1), "La multiplication s'écrit toujours avec *.",
@@ -451,6 +458,8 @@ def diag_execution(code, e, env=None, Echec=None):
             c = "lire_balise() ne marche que quand le robot est posé sur le rond jaune : vérifie ses déplacements."
         elif "None" in msg:
             c = "Ajoute return dans ta fonction."
+        elif "input()" in msg:
+            c = "Enlève input(). Pour lire le nombre d'une balise, le robot utilise lire_balise() ; dans une fonction, la valeur arrive par les paramètres."
         elif "actions" in msg:
             c = "Regarde la condition de ta boucle while : elle doit finir par devenir fausse."
         else:

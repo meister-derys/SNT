@@ -113,7 +113,7 @@ function dessinerTd() {
 setInterval(() => { if (equipe && !$("#espace").hidden && !document.hidden) actualiserEquipe().catch(() => {}); }, 20000);
 
 async function commencerTd() {
-  informerEspace(pret ? "" : "Python se prépare, encore quelques secondes…");
+  informerEspace(pret ? "" : "Chargement de Python, quelques secondes…");
   try { await preparer(); } catch (e) { return informerEspace(e.message, "ko"); }
   informerEspace("");
   const td = cat.tds.find(t => t.num === equipe.seance.td);
@@ -205,7 +205,7 @@ setInterval(async () => {
 // ---------- Entraînement et corrigés ----------
 let retourListe = "accueil";
 $("#aller-entrainement").onclick = async () => {
-  informer(pret ? "" : "Python se prépare…");
+  informer(pret ? "" : "Chargement de Python…");
   try { await preparer(); } catch (e) { return informer(e.message, "ko"); }
   informer(""); listeEntrainement();
 };
@@ -213,8 +213,20 @@ function listeEntrainement() {
   serie = { mode: "libre", prefixe: "snt-libre", titre: "Entraînement", exos: cat.entrainement };
   const faits = relire("snt-libre-faits", {}), z = $("#liste-contenu");
   $("#liste-titre").textContent = "Entraînement"; z.textContent = ""; retourListe = "accueil";
-  serie.exos.forEach((e) => z.append(el("button", { class: "choix", onclick: () => ouvrir(e.id) },
-    el("b", { texte: (faits[e.id] === 2 ? "✓ " : "") + e.titre }), el("span", { texte: e.type === "robot" ? "Avec le robot" : "Écrire une fonction" }))));
+  z.append(el("p", { class: "doux", texte: "Robot : un niveau à réussir, comme dans Py-Rates. Problème : un programme qui lit des données et affiche une réponse ; il est testé sur plusieurs cas." }));
+  for (const c of cat.chapitres) {
+    const n = c.exos.filter(e => faits[e.id] === 2).length;
+    const bloc = el("details", { class: "chapitre" }, el("summary", {}, el("b", { texte: c.titre }), el("span", { class: "doux", texte: "  " + n + " / " + c.exos.length })),
+      el("p", { class: "doux", texte: c.but }));
+    const grille = el("ol", { class: "liste-exos" });
+    c.exos.forEach(e => grille.append(el("li", {}, el("button", { class: "exo" + (faits[e.id] === 2 ? " fait" : ""), onclick: () => { serie.exos = c.exos; serie.titre = "Entraînement · " + c.titre; ouvrir(e.id); } },
+      el("span", { class: "titre-exo", texte: e.titre }),
+      el("span", { class: "genre " + e.type, texte: e.type === "robot" ? "Robot" : e.type === "probleme" ? "Problème" : "Fonction" }),
+      el("span", { class: "etat", texte: faits[e.id] === 2 ? "✓" : "" })))));
+    bloc.append(grille);
+    if (n < c.exos.length && !z.querySelector("details[open]")) bloc.open = true;
+    z.append(bloc);
+  }
   montrer("liste");
 }
 $("#aller-corriges").onclick = async () => {
@@ -352,11 +364,12 @@ async function ouvrir(id) {
   marques.ko = marques.indice = null; numeroter(); afficherIndice(null);
   $("#carte").hidden = infos.type !== "robot"; $("#memo-robot").hidden = infos.type !== "robot"; $("#images").hidden = infos.type !== "image";
   $("#tests").textContent = ""; $("#sortie").hidden = true; $("#envoi").textContent = "";
-  $("#aide").hidden = !infos.aide; $("#aide").open = false; $("#aide p").textContent = infos.aide || "";
+  $("#aide").hidden = true; $("#aide").textContent = "";
+  $("#btn-aide").hidden = !infos.aide; $("#btn-exemple").hidden = !infos.memo;
   $("#solution").hidden = true; $("#solution").open = false;
   if (infos.type === "robot") dessiner(infos.monde, { x: 0, y: 0, d: 0 });
   if (infos.type === "image") { peindre($("#avant"), infos.scene, infos.scene.pixels); peindre($("#apres"), infos.scene, null); }
-  pastilles(); dire("À vous de jouer. En cas d'erreur, le site indique la ligne et la correction à faire."); $("#lancer").disabled = false;
+  pastilles(); dire(""); $("#lancer").disabled = false;
 }
 function peindre(c, s, pixels) {
   c.width = s.l; c.height = s.h;
@@ -364,11 +377,11 @@ function peindre(c, s, pixels) {
   (pixels || []).forEach((p, i) => d.data.set([p[0], p[1], p[2], 255], i * 4));
   x.putImageData(d, 0, 0);
 }
-function tableTests(liste) {
+function tableTests(liste, entete) {
   const z = $("#tests"); z.textContent = "";
   if (!liste.length) return;
-  z.append(el("table", {}, el("tr", {}, ...["Appel", "Attendu", "Obtenu", ""].map(t => el("th", { texte: t }))),
-    ...liste.map(t => el("tr", {}, el("td", { class: "gauche" }, el("code", { texte: t[0] })), el("td", { texte: t[1] }), el("td", { texte: t[2] }), el("td", { texte: t[3] ? "✅" : "❌" })))));
+  z.append(el("table", {}, el("tr", {}, ...[...(entete || ["Appel", "Attendu", "Obtenu"]), ""].map(t => el("th", { texte: t }))),
+    ...liste.map(t => el("tr", {}, el("td", { class: "gauche" }, el("code", { texte: t[0] })), el("td", { texte: t[1] }), el("td", { texte: t[2] }), el("td", { class: t[3] ? "bon" : "faux", texte: t[3] ? "✓" : "✗" })))));
 }
 // iPad : guillemets typographiques et espaces spéciales
 const nettoyer = (s) => s.replace(/[“”„«»]/g, '"').replace(/[‘’]/g, "'").replace(/[  ]/g, " ").replace(/\t/g, "    ");
@@ -386,10 +399,10 @@ $("#lancer").onclick = async () => {
     if (moi === jeton) {
       $("#sortie").hidden = !r.sortie; $("#sortie").textContent = r.sortie;
       if (infos.type === "robot") { $("#carte").scrollIntoView({ block: "nearest", behavior: "smooth" }); await animer(r); }
-      else { tableTests(r.essais); if (infos.type === "image") peindre($("#apres"), infos.scene, r.image); }
+      else { tableTests(r.essais, r.entete); if (infos.type === "image") peindre($("#apres"), infos.scene, r.image); }
     }
     if (moi === jeton) {
-      if (!r.erreur) { marquer("ko", null); dire(["Bravo, c'est réussi !", "Bien joué, ça marche !", "Parfait, mission accomplie !"][Math.floor(Math.random() * 3)] + (s.mode === "td" ? " Passez le clavier pour la suite." : ""), "ok"); }
+      if (!r.erreur) { marquer("ko", null); dire((infos.type === "robot" ? "Niveau réussi." : "Tous les tests sont bons.") + (s.mode === "td" ? " Changez de clavier pour l'exercice suivant." : ""), "ok"); }
       else { expliquerErreur(r); if (s.mode === "libre" && ++essais >= 3 && infos.solution) { $("#solution").hidden = false; $("#solution pre").textContent = infos.solution; } }
     }
   } catch (e) {
@@ -437,4 +450,71 @@ for (const [nom, t] of [["→|", "    "], ["|←", null], [":", ":"], ["( )", "(
   b.addEventListener("pointerdown", (e) => e.preventDefault());
   b.onclick = () => { if (t === null) desindenter(); else { inserer(t); if (["()", '""', "[]"].includes(t)) zone.selectionStart = zone.selectionEnd = zone.selectionEnd - 1; } zone.focus({ preventScroll: true }); };
   $("#touches").append(b);
+}
+
+// ---------- Aide, exemple et mémo (comme le mémo de programmation de Py-Rates) ----------
+$("#btn-aide").onclick = () => {
+  const z = $("#aide"); z.hidden = !z.hidden; z.textContent = "";
+  if (!z.hidden) z.append(infos.aide);
+};
+$("#btn-exemple").onclick = () => ouvrirMemo(infos.memo);
+$("#btn-memo").onclick = () => ouvrirMemo();
+$("#aller-memo").onclick = () => ouvrirMemo();
+$("#memo-fermer").onclick = () => { $("#memo").hidden = true; document.body.classList.remove("fige"); };
+$("#memo").addEventListener("click", (e) => { if (e.target.id === "memo") $("#memo-fermer").onclick(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#memo").hidden) $("#memo-fermer").onclick(); });
+$("#memo-retour").onclick = () => ouvrirMemo();
+
+const MOTS = /\b(def|return|for|in|range|while|if|elif|else|and|or|not|True|False|None|print|input|int|float|str|len|pass)\b/;
+function colorer(code) {
+  const p = el("pre", { class: "memo-code" });
+  for (const ligne of code.split("\n")) {
+    const morceaux = ligne.split(/("[^"]*"|'[^']*'|#.*$|\b\d+(?:\.\d+)?\b|\b\w+\b)/);
+    for (const m of morceaux) {
+      if (!m) continue;
+      const c = m[0] === "#" ? "com" : /^["']/.test(m) ? "txt" : /^\d/.test(m) ? "nb" : MOTS.test(m) && m.match(MOTS)[0] === m ? "mot" : "";
+      p.append(c ? el("span", { class: c, texte: m }) : document.createTextNode(m));
+    }
+    p.append("\n");
+  }
+  return p;
+}
+function blocCode(titre, code, copiable) {
+  const b = el("div", { class: "bloc" }, el("div", { class: "bloc-tete" }, el("span", { texte: titre })));
+  if (copiable) {
+    const c = el("button", { type: "button", class: "copier", texte: "Copier" });
+    c.onclick = () => copier(code).then(() => { c.textContent = "Copié !"; setTimeout(() => c.textContent = "Copier", 1500); });
+    b.firstChild.append(c);
+  }
+  b.append(titre === "Résultat" || titre === "Entrée" ? el("pre", { class: "resultat", texte: code }) : colorer(code));
+  return b;
+}
+function ficheMemo(n, f, ouverte) {
+  const d = el("details", { class: "fiche", id: "memo-" + n.id + "-" + f.id }, el("summary", { texte: f.nom }));
+  d.open = !!ouverte;
+  d.append(el("p", { texte: f.description }));
+  if (f.scratch) d.append(el("p", { class: "scratch" }, el("span", { texte: "En Scratch : " }), el("b", { texte: f.scratch })));
+  if (f.modele) d.append(blocCode("Modèle", f.modele, false));
+  if (f.exemple) d.append(blocCode("Exemple", f.exemple, true));
+  if (f.entree) d.append(blocCode("Entrée", f.entree, false));
+  if (f.resultat) d.append(blocCode("Résultat", f.resultat, false));
+  if (f.remarques) d.append(el("ul", {}, ...f.remarques.map(r => el("li", { texte: r }))));
+  return d;
+}
+function ouvrirMemo(lien) {
+  const z = $("#memo-contenu"); z.textContent = "";
+  $("#memo").hidden = false; document.body.classList.add("fige");
+  const [nid, fid] = (lien || "").split(".");
+  const n = MEMO.find(x => x.id === nid);
+  $("#memo-retour").hidden = !n;
+  if (!n) {
+    $("#memo-titre").textContent = "Mémo Python";
+    for (const x of MEMO) z.append(el("button", { type: "button", class: "notion", onclick: () => ouvrirMemo(x.id) }, el("b", { texte: x.nom }), el("span", { texte: x.resume })));
+    z.scrollTop = 0; return;
+  }
+  $("#memo-titre").textContent = n.nom;
+  z.append(el("p", { class: "utilite" }, el("b", { texte: "Utilité : " }), n.utilite));
+  for (const f of n.fiches) z.append(ficheMemo(n, f, f.id === fid || n.fiches.length === 1));
+  z.scrollTop = 0;
+  if (fid) setTimeout(() => { const c = $("#memo-" + nid + "-" + fid); if (c) c.scrollIntoView({ block: "start" }); }, 30);
 }

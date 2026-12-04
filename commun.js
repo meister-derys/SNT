@@ -32,7 +32,7 @@ function demander(type, args = [], delai = 0, extra = {}) {
 async function lancerPython() {
   if (ouvrier) ouvrier.terminate();
   attentes.clear();
-  const moteur = (await Promise.all(["erreurs.py", "moteur.py"].map(async (nom) => {
+  const moteur = (await Promise.all(["erreurs.py", "moteur.py", "entrainement.py"].map(async (nom) => {
     const rep = await fetch(nom, { cache: "no-cache" });
     if (!rep.ok) throw new Error(nom + " introuvable");
     return rep.text();
