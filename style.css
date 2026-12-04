@@ -85,3 +85,4 @@ pre.correct{background:#173a2b;color:#d8ffe9}
 #tests td.gauche{white-space:normal;text-align:left}
 #tests code{word-break:break-word}
 #tests td{vertical-align:top}
+.suivi{background:var(--accent-doux);border-radius:12px;padding:10px 14px;margin:10px 0}

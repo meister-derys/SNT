@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<link rel="stylesheet" href="style.css?v=20261204b">
+<link rel="stylesheet" href="style.css?v=20261204c">
 <title>Atelier Python : professeur</title>
 </head>
 <body>
@@ -37,14 +37,19 @@
     <section class="carte">
       <h2>Élèves et identifiants Py-Rates</h2>
       <p>Code de classe à écrire au tableau : <span class="code-classe" id="code-classe"></span> <span class="doux">(modifiable dans l'onglet Reglages du tableur)</span></p>
+      <div class="suivi">
+        <p>Code de suivi Py-Rates de votre classe : <span class="code-classe" id="suivi"></span></p>
+        <div class="rangee"><button type="button" id="copier-suivi">Copier le code</button><a class="bouton" href="https://py-rates.fr/#teacher" target="_blank" rel="noopener">Ouvrir le suivi Py-Rates ↗</a><span id="copie-suivi" class="doux"></span></div>
+        <p class="doux">À coller dans « Code de suivi » de l'espace enseignant Py-Rates. Ne le donnez pas aux élèves.</p>
+      </div>
       <p class="doux">Les identifiants viennent de la colonne « Identifiant » de votre tableur ; quand un élève modifie le sien sur le site, la colonne est mise à jour et l'ancien est gardé à côté. Pour suivre une partie dans votre espace Py-Rates : « Rattacher une partie existante », avec l'identifiant.</p>
       <div class="rangee"><button id="copier-ids">Copier la liste (nom + identifiant)</button><span id="copie" class="doux"></span></div>
       <div class="tableau" style="margin-top:10px"><table id="etat-eleves"></table></div>
     </section>
   </div>
 </main>
-<script src="config.js?v=20261204b"></script>
-<script src="commun.js?v=20261204b"></script>
-<script src="prof.js?v=20261204b"></script>
+<script src="config.js?v=20261204c"></script>
+<script src="commun.js?v=20261204c"></script>
+<script src="prof.js?v=20261204c"></script>
 </body>
 </html>

@@ -29,6 +29,8 @@ async function actualiser(derniere) {
 // la liste du tableur, avec les identifiants Py-Rates à jour
 function afficherEleves() {
   $("#code-classe").textContent = etat.classe || "?";
+  $("#suivi").textContent = etat.suivi || "non renseigné";
+  $("#copier-suivi").hidden = !etat.suivi;
   const t = $("#etat-eleves"); if (t.contains(document.activeElement)) return; t.textContent = "";
   t.append(el("tr", {}, ...["Élève", "Groupe", "Identifiant Py-Rates", "Modifié par l'élève"].map(x => el("th", { texte: x }))));
   for (const e of etat.eleves) {
@@ -39,6 +41,9 @@ function afficherEleves() {
       el("td", { class: "gauche doux", texte: e.modifie ? quandFr(e.modifie) + (e.ancien ? " (avant : " + e.ancien + ")" : "") : "" })));
   }
 }
+$("#copier-suivi").onclick = async () => {
+  try { await navigator.clipboard.writeText(etat.suivi); $("#copie-suivi").textContent = "Copié ✓"; } catch { $("#copie-suivi").textContent = "Copie impossible ici : recopiez le code."; }
+};
 $("#copier-ids").onclick = async () => {
   const t = etat.eleves.map(e => [e.eleve, e.groupe, e.identifiant].join("\t")).join("\n");
   try { await navigator.clipboard.writeText(t); $("#copie").textContent = "Copié : collez dans un tableur."; } catch { $("#copie").textContent = "Copie impossible ici : les identifiants sont aussi dans votre tableur."; }
