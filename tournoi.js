@@ -187,7 +187,12 @@ async function lireTournoi() {
     if (/n'existe plus/.test(e.message)) { T = null; ecrire("snt-tournoi", null); if (!$("#tournoi").hidden) accueilTournoi(); infoT(e.message, "ko"); }
   } finally { lectureT = false; }
 }
-setInterval(() => { if (T && !document.hidden && (!$("#tournoi").hidden || (!$("#jeu").hidden && serie && serie.mode === "tournoi"))) lireTournoi(); }, 5000);
+// 3 s pendant la course (classement plus vivant), 5 s dans le salon ou après la fin
+async function boucleTournoi() {
+  if (T && !document.hidden && (!$("#tournoi").hidden || (!$("#jeu").hidden && serie && serie.mode === "tournoi"))) await lireTournoi();
+  setTimeout(boucleTournoi, T && T.d && ["decompte", "partie"].includes(phaseT()) ? 3000 : 5000);
+}
+setTimeout(boucleTournoi, 5000);
 // décompte : on redessine plus souvent pendant les 3 secondes
 setInterval(() => { if (T && T.d && !$("#tournoi").hidden && ["decompte", "partie"].includes(phaseT()) && T.vue !== T.d.salon.manche) dessinerTournoi(); }, 250);
 

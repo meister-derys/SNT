@@ -170,24 +170,28 @@ async function lireDirect() {
   try {
     const r = await direct("direct.lire", { exo, exos: s.exos.map(e => e.id) });
     if (serie !== s || courant !== exo || $("#jeu").hidden) return;
+    if (JSON.stringify(r.duel) !== JSON.stringify(duel)) actif = Date.now();
     duel = r.duel; if (!duel) ecrire(cleDuel(), null); dessinerDuel();
     if (!plusieursIpad()) return;
     const faits = relire(s.prefixe + "-faits", {});
     let change = false;
     for (const [k, v] of Object.entries(r.statuts)) if (v > (faits[k] || 0)) { faits[k] = v; change = true; }
-    if (change) { garder(s.prefixe + "-faits", faits); pastilles(); }
+    if (change) { garder(s.prefixe + "-faits", faits); pastilles(); actif = Date.now(); }
     if (r.annonce && r.annonce.t > vuAnnonce) {
-      vuAnnonce = r.annonce.t;
+      vuAnnonce = r.annonce.t; actif = Date.now();
       if (r.annonce.exo !== exo && !occupe && !(role === "pilote" && faits[exo] !== 2) && s.exos.some(e => e.id === r.annonce.exo)) return void ouvrir(r.annonce.exo, true);
     }
     if (role === "copilote" && r.direct && r.direct.t > vuDirect && !occupe) {
-      vuDirect = r.direct.t;
+      vuDirect = r.direct.t; actif = Date.now();
       if (zone.value !== r.direct.programme) { zone.value = r.direct.programme; garder(s.prefixe + "-" + exo, zone.value); numeroter(); }
       if (r.direct.message) dire("Pilote : " + r.direct.message, r.direct.classe);
     }
   } catch {} finally { lecture = false; }
 }
-setInterval(lireDirect, 5000);
+// lecture adaptative : 3 s tant que ça bouge (30 s après le dernier changement), 5 s au repos.
+// Mesuré en ligne : 17 iPad toutes les 5 s, 0 échec, ~0,85 s par réponse ; Google tient ce rythme.
+let actif = 0;
+(async function boucleDirect() { await lireDirect(); setTimeout(boucleDirect, Date.now() - actif < 30000 ? 3000 : 5000); })();
 
 // ---------- Affrontement : des équipes se font la course pendant le TD (sans effet sur la note) ----------
 let duel = null;
@@ -606,7 +610,7 @@ function modifie() {
   garder(serie.prefixe + "-" + courant, zone.value);
   numeroter(); clearTimeout(minuteur); versionSaisie++;
   minuteur = setTimeout(verifierSaisie, 1200);
-  if (serie.mode === "td" && role !== "copilote") { clearTimeout(minuteurDirect); const exo = courant; minuteurDirect = setTimeout(() => courant === exo && envoyerDirect({ exo, programme: zone.value }), 1500); }
+  if (serie.mode === "td" && role !== "copilote") { clearTimeout(minuteurDirect); const exo = courant; minuteurDirect = setTimeout(() => courant === exo && envoyerDirect({ exo, programme: zone.value }), 800); }
 }
 zone.addEventListener("input", modifie);
 function inserer(t) { if (zone.readOnly) return; zone.setRangeText(t, zone.selectionStart, zone.selectionEnd, "end"); modifie(); }
