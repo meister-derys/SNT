@@ -107,7 +107,7 @@ function dessinerTd() {
   }
   const td = cat && cat.tds.find(t => t.num === s.td);
   z.append(el("p", {}, el("b", { texte: "TD " + s.td + (td ? " : " + td.titre : "") }), el("span", { texte: " · jusqu'à " + heure(s.fin) })));
-  if (td) z.append(el("p", { class: "doux", texte: td.but + " " + td.exos.length + " exercices, environ " + td.exos.reduce((a, e) => a + e.minutes, 0) + " minutes." + (equipe.codes.length > 1 ? " Chacun sur son iPad : à chaque exercice, un pilote tape le code et les autres l'aident. Les rôles tournent." : "") }));
+  if (td) z.append(el("p", { class: "doux", texte: td.but + " " + td.exos.length + " exercices, environ " + td.exos.reduce((a, e) => a + e.minutes, 0) + " minutes." + (equipe.codes.length < 2 ? "" : equipe.jeton ? " Chacun sur son iPad : à chaque exercice, un pilote tape le code et les autres l'aident. Les rôles tournent." : " Changez de clavier à chaque exercice.") }));
   z.append(el("button", { type: "button", class: "principal large", id: "commencer", texte: "Commencer le TD ▶", onclick: commencerTd }));
 }
 setInterval(() => { if (equipe && !$("#espace").hidden && !document.hidden) actualiserEquipe().catch(() => {}); }, 20000);
@@ -116,7 +116,7 @@ async function commencerTd() {
   informerEspace(pret ? "" : "Chargement de Python, quelques secondes…");
   try { await preparer(); } catch (e) { return informerEspace(e.message, "ko"); }
   informerEspace("");
-  if (equipe.codes.length > 1 && !tenue()) return choisirRole(commencerTd);
+  if (equipe.codes.length > 1 && equipe.jeton && !tenue()) return choisirRole(commencerTd);
   const td = cat.tds.find(t => t.num === equipe.seance.td);
   serie = { mode: "td", prefixe: "snt-" + equipe.seance.id + "-" + equipe.cle, titre: "TD " + td.num + " : " + td.titre, exos: td.exos };
   const faits = relire(serie.prefixe + "-faits", {});
@@ -131,7 +131,7 @@ async function commencerTd() {
 // tenue : qui tient cet iPad (un code élève, ou « tous » : toute l'équipe sur cet iPad)
 const cleRole = () => "snt-role-" + equipe.seance.id + "-" + equipe.cle;
 const tenue = () => { const v = lire(cleRole(), null); return v === "tous" || equipe.codes.includes(v) ? v : null; };
-const plusieursIpad = () => equipe && equipe.codes.length > 1 && tenue() !== "tous";
+const plusieursIpad = () => equipe && equipe.jeton && equipe.codes.length > 1 && tenue() !== "tous";
 const piloteDe = (i) => { const o = equipe.cle.split("+"); return o[i % o.length]; };
 let role = "tous", vuAnnonce = 0, vuDirect = 0, lecture = false, minuteurDirect;
 function roleDe(i) { return !plusieursIpad() ? "tous" : piloteDe(i) === tenue() ? "pilote" : "copilote"; }
@@ -157,7 +157,7 @@ async function direct(action, d) {
   }
 }
 function envoyerDirect(d) {
-  if (equipe.codes.length < 2) return;
+  if (equipe.codes.length < 2 || !equipe.jeton) return;
   const q = equipe.eleves.find(x => x.code === piloteDe(serie.exos.findIndex(e => e.id === d.exo)));
   direct("direct.envoyer", { qui: q && tenue() !== "tous" ? prenom(q) : "", ...d }).catch(() => {});
 }
@@ -438,6 +438,7 @@ async function ouvrir(id, suivre = false) {
   const pilote = td && equipe.eleves.find(x => x.code === piloteDe(i));
   $("#qui").textContent = serie.titre + (td && equipe.codes.length > 1 ? (role === "tous" ? " · au clavier : " + prenom(equipe.eleves[i % equipe.eleves.length]) : " · pilote : " + prenom(pilote)) : "");
   $("#bandeau").hidden = !td || equipe.codes.length < 2;
+  $("#changer-role").hidden = !(equipe && equipe.jeton);
   $("#bandeau-texte").textContent = role === "pilote" ? "Tu es pilote : toi seul tapes le code. Tes copilotes ont l'Aide, l'Exemple et le Mémo."
     : role === "copilote" ? "Pilote : " + prenom(pilote) + ". Tu suis son code et tu l'aides. Son code arrive ici avec quelques secondes de retard ; ▶ Tester le lance sur ton iPad, sans rien rendre."
     : "Toute l'équipe sur cet iPad : changez de clavier à chaque exercice.";
