@@ -78,7 +78,7 @@ async function seConnecter(codes) {
   const r = await api("connexion", { classe: classe.code, groupe: classe.groupe, codes });
   decalage = r.maintenant - Date.now();
   ecrire("snt-equipe", { codes, t: Date.now() });
-  equipe = { codes, cle: r.cle, groupe: r.groupe, seance: r.seance, rendus: r.rendus, eleves: r.eleves.map(x => ({ ...x, ...decouper(x.eleve) })) };
+  equipe = { codes, cle: r.cle, jeton: r.jeton, groupe: r.groupe, seance: r.seance, rendus: r.rendus, eleves: r.eleves.map(x => ({ ...x, ...decouper(x.eleve) })) };
 }
 async function actualiserEquipe() {
   if (!equipe) return;
@@ -107,7 +107,7 @@ function dessinerTd() {
   }
   const td = cat && cat.tds.find(t => t.num === s.td);
   z.append(el("p", {}, el("b", { texte: "TD " + s.td + (td ? " : " + td.titre : "") }), el("span", { texte: " · jusqu'à " + heure(s.fin) })));
-  if (td) z.append(el("p", { class: "doux", texte: td.but + " " + td.exos.length + " exercices, environ " + td.exos.reduce((a, e) => a + e.minutes, 0) + " minutes. Changez de clavier à chaque exercice." }));
+  if (td) z.append(el("p", { class: "doux", texte: td.but + " " + td.exos.length + " exercices, environ " + td.exos.reduce((a, e) => a + e.minutes, 0) + " minutes." + (equipe.codes.length > 1 ? " Chacun sur son iPad : à chaque exercice, un pilote tape le code et les autres l'aident. Les rôles tournent." : "") }));
   z.append(el("button", { type: "button", class: "principal large", id: "commencer", texte: "Commencer le TD ▶", onclick: commencerTd }));
 }
 setInterval(() => { if (equipe && !$("#espace").hidden && !document.hidden) actualiserEquipe().catch(() => {}); }, 20000);
@@ -116,14 +116,74 @@ async function commencerTd() {
   informerEspace(pret ? "" : "Chargement de Python, quelques secondes…");
   try { await preparer(); } catch (e) { return informerEspace(e.message, "ko"); }
   informerEspace("");
+  if (equipe.codes.length > 1 && !tenue()) return choisirRole(commencerTd);
   const td = cat.tds.find(t => t.num === equipe.seance.td);
   serie = { mode: "td", prefixe: "snt-" + equipe.seance.id + "-" + equipe.cle, titre: "TD " + td.num + " : " + td.titre, exos: td.exos };
   const faits = relire(serie.prefixe + "-faits", {});
   for (const x of equipe.rendus) { faits[x.exo] = Math.max(faits[x.exo] || 0, x.statut); if (relire(serie.prefixe + "-" + x.exo, null) === null) garder(serie.prefixe + "-" + x.exo, x.programme); }
   garder(serie.prefixe + "-faits", faits);
+  vuAnnonce = 0;
   ouvrir(td.exos.find(e => faits[e.id] !== 2)?.id || td.exos[0].id);
   envoyerFile();
 }
+
+// ---------- Un iPad par élève : pilote et copilotes ----------
+// tenue : qui tient cet iPad (un code élève, ou « tous » : toute l'équipe sur cet iPad)
+const cleRole = () => "snt-role-" + equipe.seance.id + "-" + equipe.cle;
+const tenue = () => { const v = lire(cleRole(), null); return v === "tous" || equipe.codes.includes(v) ? v : null; };
+const plusieursIpad = () => equipe && equipe.codes.length > 1 && tenue() !== "tous";
+const piloteDe = (i) => { const o = equipe.cle.split("+"); return o[i % o.length]; };
+let role = "tous", vuAnnonce = 0, vuDirect = 0, lecture = false, minuteurDirect;
+function roleDe(i) { return !plusieursIpad() ? "tous" : piloteDe(i) === tenue() ? "pilote" : "copilote"; }
+function choisirRole(suite) {
+  const z = $("#role-contenu"); z.textContent = "";
+  const fixer = (v) => { ecrire(cleRole(), v); $("#role-fermer").onclick(); suite(); };
+  z.append(el("p", { texte: "Si chacun a son iPad : choisis ton prénom. À chaque exercice, un pilote tape le code et les autres l'aident ; les rôles tournent." }));
+  for (const e of equipe.eleves) z.append(el("button", { type: "button", class: "principal gros", texte: prenom(e), onclick: () => fixer(e.code) }));
+  z.append(el("p", { class: "doux", texte: "Un seul iPad pour l'équipe (par exemple, plus de batterie) :" }),
+    el("button", { type: "button", texte: "Toute l'équipe sur cet iPad", onclick: () => fixer("tous") }));
+  $("#role").hidden = false; document.body.classList.add("fige");
+}
+$("#role-fermer").onclick = () => { $("#role").hidden = true; document.body.classList.remove("fige"); };
+$("#changer-role").onclick = () => choisirRole(() => ouvrir(courant));
+// le jeton (6 h) peut expirer : on en redemande un et on réessaie une fois
+async function direct(action, d) {
+  const envoi = () => api(action, { jeton: equipe.jeton, ...d });
+  try { return await envoi(); }
+  catch (e) {
+    if (e.message !== "jeton") throw e;
+    equipe.jeton = (await api("connexion", { classe: classe.code, groupe: equipe.groupe, codes: equipe.codes })).jeton;
+    return envoi();
+  }
+}
+function envoyerDirect(d) {
+  if (equipe.codes.length < 2) return;
+  const q = equipe.eleves.find(x => x.code === piloteDe(serie.exos.findIndex(e => e.id === d.exo)));
+  direct("direct.envoyer", { qui: q && tenue() !== "tous" ? prenom(q) : "", ...d }).catch(() => {});
+}
+async function lireDirect() {
+  if (lecture || !serie || serie.mode !== "td" || $("#jeu").hidden || document.hidden || !plusieursIpad() || !infos) return;
+  lecture = true;
+  const s = serie, exo = courant;
+  try {
+    const r = await direct("direct.lire", { exo, exos: s.exos.map(e => e.id) });
+    if (serie !== s || courant !== exo || $("#jeu").hidden) return;
+    const faits = relire(s.prefixe + "-faits", {});
+    let change = false;
+    for (const [k, v] of Object.entries(r.statuts)) if (v > (faits[k] || 0)) { faits[k] = v; change = true; }
+    if (change) { garder(s.prefixe + "-faits", faits); pastilles(); }
+    if (r.annonce && r.annonce.t > vuAnnonce) {
+      vuAnnonce = r.annonce.t;
+      if (r.annonce.exo !== exo && !occupe && !(role === "pilote" && faits[exo] !== 2) && s.exos.some(e => e.id === r.annonce.exo)) return void ouvrir(r.annonce.exo, true);
+    }
+    if (role === "copilote" && r.direct && r.direct.t > vuDirect && !occupe) {
+      vuDirect = r.direct.t;
+      if (zone.value !== r.direct.programme) { zone.value = r.direct.programme; garder(s.prefixe + "-" + exo, zone.value); numeroter(); }
+      if (r.direct.message) dire("Pilote : " + r.direct.message, r.direct.classe);
+    }
+  } catch {} finally { lecture = false; }
+}
+setInterval(lireDirect, 5000);
 
 // Identifiants Py-Rates : lus dans le tableur du professeur, modifiables par l'élève
 function dessinerPyrates() {
@@ -355,7 +415,7 @@ function afficherIndice(a) {
   marquer("indice", a && a.ligne);
 }
 async function verifierSaisie() {
-  if (!pret || occupe || !infos) return;
+  if (!pret || occupe || !infos || zone.readOnly) return;
   const v = ++versionSaisie, ligne = zone.value.slice(0, zone.selectionStart).split("\n").length;
   try { const r = await demander("verifier_saisie", [nettoyer(zone.value), ligne], 3000); if (v === versionSaisie) afficherIndice(r.aide); } catch {}
 }
@@ -365,20 +425,32 @@ function pastilles() {
   const faits = relire(serie.prefixe + "-faits", {}), n = $("#pastilles"); n.textContent = "";
   serie.exos.forEach((e, i) => n.append(el("button", { class: (e.id === courant ? "actif " : "") + (faits[e.id] === 2 ? "fait" : ""), texte: (faits[e.id] === 2 ? "✓ " : "") + (i + 1), "aria-label": e.titre, onclick: () => !occupe && ouvrir(e.id) })));
 }
-async function ouvrir(id) {
-  const moi = ++jeton; anim++; clearTimeout(minuteur);
+async function ouvrir(id, suivre = false) {
+  const moi = ++jeton; anim++; clearTimeout(minuteur); clearTimeout(minuteurDirect);
+  const quitteReussi = serie.mode === "td" && courant && relire(serie.prefixe + "-faits", {})[courant] === 2;
   montrer("jeu"); courant = id; infos = null; essais = 0; $("#lancer").disabled = true; dire("Chargement…");
   const graine = Math.floor(Math.random() * 1e5), f = await demander("fiche", [id, graine], 10000);
   if (moi !== jeton) return;
   infos = f;
   const i = serie.exos.findIndex(e => e.id === id), e = serie.exos[i];
-  $("#qui").textContent = serie.titre + (equipe && serie.mode === "td" ? " · au clavier : " + prenom(equipe.eleves[i % equipe.eleves.length]) : "");
+  const td = serie.mode === "td" && equipe;
+  role = td ? roleDe(i) : "tous";
+  const pilote = td && equipe.eleves.find(x => x.code === piloteDe(i));
+  $("#qui").textContent = serie.titre + (td && equipe.codes.length > 1 ? (role === "tous" ? " · au clavier : " + prenom(equipe.eleves[i % equipe.eleves.length]) : " · pilote : " + prenom(pilote)) : "");
+  $("#bandeau").hidden = !td || equipe.codes.length < 2;
+  $("#bandeau-texte").textContent = role === "pilote" ? "Tu es pilote : toi seul tapes le code. Tes copilotes ont l'Aide, l'Exemple et le Mémo."
+    : role === "copilote" ? "Pilote : " + prenom(pilote) + ". Tu suis son code et tu l'aides. Son code arrive ici avec quelques secondes de retard ; ▶ Tester le lance sur ton iPad, sans rien rendre."
+    : "Toute l'équipe sur cet iPad : changez de clavier à chaque exercice.";
+  zone.readOnly = role === "copilote";
+  $("#raz").hidden = $("#touches").hidden = role === "copilote";
+  $("#lancer").textContent = role === "copilote" ? "▶ Tester" : "▶ Exécuter";
+  $("#jeu .aides").hidden = role === "pilote";
   $("#consigne").innerHTML = "<h2>" + (i + 1) + ". " + infos.titre + (e.points ? " <span class='doux'>(" + e.points + " points · environ " + e.minutes + " min)</span>" : "") + "</h2>" + infos.consigne;
   if (infos.histoire) $("#consigne").prepend(el("p", { class: "journal", texte: infos.histoire }));
   if (infos.objectif && serie.mode === "libre") $("#consigne").append(el("p", { class: "doux etoiles-but", texte: "★★★ si le programme fait " + infos.objectif + " lignes ou moins (sans compter les commentaires)." }));
   zone.value = relire(serie.prefixe + "-" + id, null) ?? infos.depart;
   marques.ko = marques.indice = null; numeroter(); afficherIndice(null);
-  $("#carte").hidden = infos.type !== "robot"; $("#memo-robot").hidden = infos.type !== "robot"; $("#images").hidden = infos.type !== "image";
+  $("#carte").hidden = infos.type !== "robot"; $("#memo-robot").hidden = infos.type !== "robot" || role === "pilote"; $("#images").hidden = infos.type !== "image";
   $("#tests").textContent = ""; $("#sortie").hidden = true; $("#envoi").textContent = "";
   $("#aide").hidden = true; $("#aide").textContent = "";
   $("#btn-aide").hidden = !infos.aide; $("#btn-exemple").hidden = !infos.memo;
@@ -386,6 +458,9 @@ async function ouvrir(id) {
   if (infos.type === "robot") dessiner(infos.monde, { x: 0, y: 0, d: 0 });
   if (infos.type === "image") { peindre($("#avant"), infos.scene, infos.scene.pixels); peindre($("#apres"), infos.scene, null); }
   pastilles(); dire(""); $("#lancer").disabled = false;
+  vuDirect = 0;
+  if (td && !suivre && (role !== "copilote" || quitteReussi)) { vuAnnonce = Math.max(vuAnnonce, maintenant()); envoyerDirect({ exo: id, annonce: true, ...(role !== "copilote" && { programme: zone.value }) }); }
+  if (td) lireDirect();
 }
 function peindre(c, s, pixels) {
   c.width = s.l; c.height = s.h;
@@ -404,7 +479,7 @@ const nettoyer = (s) => s.replace(/[“”„«»]/g, '"').replace(/[‘’]/g, 
 
 $("#lancer").onclick = async () => {
   if (!infos || occupe) return;
-  occupe = true; $("#lancer").disabled = true; zone.blur(); clearTimeout(minuteur); versionSaisie++; afficherIndice(null);
+  occupe = true; $("#lancer").disabled = true; zone.blur(); clearTimeout(minuteur); clearTimeout(minuteurDirect); versionSaisie++; afficherIndice(null);
   const id = courant, s = serie, programme = nettoyer(zone.value), moi = jeton;
   let statut = 0;
   dire("Exécution…");
@@ -420,7 +495,7 @@ $("#lancer").onclick = async () => {
     if (moi === jeton) {
       if (!r.erreur) {
         marquer("ko", null);
-        let txt = (infos.type === "robot" ? "Mission réussie." : "Tous les tests sont bons.") + (s.mode === "td" ? " Changez de clavier pour l'exercice suivant." : "");
+        let txt = (infos.type === "robot" ? "Mission réussie." : "Tous les tests sont bons.") + (s.mode !== "td" ? "" : role === "tous" ? " Changez de clavier pour l'exercice suivant." : role === "copilote" ? " (test sur ton iPad : seul le pilote rend le travail)" : " Passez à l'exercice suivant : les rôles tournent.");
         if (r.etoiles && s.mode === "libre") {
           const et = relire("snt-etoiles", {}); et[id] = Math.max(et[id] || 0, r.etoiles); garder("snt-etoiles", et);
           txt = "★".repeat(r.etoiles) + "☆".repeat(3 - r.etoiles) + "  " + txt + (r.etoiles < 3 ? " Pour 3 étoiles : " + r.objectif + " lignes ou moins." : "");
@@ -438,9 +513,11 @@ $("#lancer").onclick = async () => {
       if (moi === jeton) expliquerErreur({ titre: "Ton programme ne s'arrêtait jamais : il a été interrompu.", aides: aide ? [aide] : [] });
     } else dire(e.message, "ko");
   }
+  const rend = s.mode === "td" && role !== "copilote";
   const faits = relire(s.prefixe + "-faits", {});
-  if (statut >= (faits[id] || 0)) { faits[id] = statut; garder(s.prefixe + "-faits", faits); }
-  if (s.mode === "td") {
+  if (s.mode !== "td" || rend) if (statut >= (faits[id] || 0)) { faits[id] = statut; garder(s.prefixe + "-faits", faits); }
+  if (rend && moi === jeton) envoyerDirect({ exo: id, programme, message: msg.textContent, ok: statut === 2, statut });
+  if (rend) {
     const file = relire("snt-file", []);
     file.push({ n: Date.now() + Math.random(), classe: classe.code, codes: equipe.codes, seance: equipe.seance.id, exo: id, programme, statut });
     garder("snt-file", file); envoyerFile();
@@ -454,9 +531,10 @@ function modifie() {
   garder(serie.prefixe + "-" + courant, zone.value);
   numeroter(); clearTimeout(minuteur); versionSaisie++;
   minuteur = setTimeout(verifierSaisie, 1200);
+  if (serie.mode === "td" && role !== "copilote") { clearTimeout(minuteurDirect); const exo = courant; minuteurDirect = setTimeout(() => courant === exo && envoyerDirect({ exo, programme: zone.value }), 1500); }
 }
 zone.addEventListener("input", modifie);
-function inserer(t) { zone.setRangeText(t, zone.selectionStart, zone.selectionEnd, "end"); modifie(); }
+function inserer(t) { if (zone.readOnly) return; zone.setRangeText(t, zone.selectionStart, zone.selectionEnd, "end"); modifie(); }
 zone.addEventListener("keydown", (e) => {
   if (e.key === "Tab") { e.preventDefault(); inserer("    "); }
   if (e.key === "Enter" && !e.isComposing) {
@@ -466,6 +544,7 @@ zone.addEventListener("keydown", (e) => {
   }
 });
 function desindenter() {
+  if (zone.readOnly) return;
   const d = zone.value.lastIndexOf("\n", zone.selectionStart - 1) + 1, n = Math.min(4, zone.value.slice(d).match(/^ */)[0].length), p = zone.selectionStart;
   zone.setRangeText("", d, d + n); zone.selectionStart = zone.selectionEnd = Math.max(d, p - n); modifie();
 }
