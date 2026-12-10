@@ -109,6 +109,7 @@ function dessinerTd() {
   z.append(el("p", {}, el("b", { texte: "TD " + s.td + (td ? " : " + td.titre : "") }), el("span", { texte: " · jusqu'à " + heure(s.fin) })));
   if (td) z.append(el("p", { class: "doux", texte: td.but + " " + td.exos.length + " exercices, environ " + td.exos.reduce((a, e) => a + e.minutes, 0) + " minutes." + (equipe.codes.length < 2 ? "" : equipe.jeton ? " Chacun sur son iPad : à chaque exercice, un pilote tape le code et les autres l'aident. Les rôles tournent." : " Changez de clavier à chaque exercice.") }));
   z.append(el("button", { type: "button", class: "principal large", id: "commencer", texte: "Commencer le TD ▶", onclick: commencerTd }));
+  if (equipe.jeton) z.append(el("p", {}, el("button", { type: "button", id: "aller-duel", texte: "Affronter d'autres équipes", onclick: () => ouvrirDuel() })));
 }
 setInterval(() => { if (equipe && !$("#espace").hidden && !document.hidden) actualiserEquipe().catch(() => {}); }, 20000);
 
@@ -136,7 +137,7 @@ const piloteDe = (i) => { const o = equipe.cle.split("+"); return o[i % o.length
 let role = "tous", vuAnnonce = 0, vuDirect = 0, lecture = false, minuteurDirect;
 function roleDe(i) { return !plusieursIpad() ? "tous" : piloteDe(i) === tenue() ? "pilote" : "copilote"; }
 function choisirRole(suite) {
-  const z = $("#role-contenu"); z.textContent = "";
+  const z = $("#role-contenu"); z.textContent = ""; $("#role-titre").textContent = "Qui tient cet iPad ?";
   const fixer = (v) => { ecrire(cleRole(), v); $("#role-fermer").onclick(); suite(); };
   z.append(el("p", { texte: "Si chacun a son iPad : choisis ton prénom. À chaque exercice, un pilote tape le code et les autres l'aident ; les rôles tournent." }));
   for (const e of equipe.eleves) z.append(el("button", { type: "button", class: "principal gros", texte: prenom(e), onclick: () => fixer(e.code) }));
@@ -162,12 +163,14 @@ function envoyerDirect(d) {
   direct("direct.envoyer", { qui: q && tenue() !== "tous" ? prenom(q) : "", ...d }).catch(() => {});
 }
 async function lireDirect() {
-  if (lecture || !serie || serie.mode !== "td" || $("#jeu").hidden || document.hidden || !plusieursIpad() || !infos) return;
+  if (lecture || !serie || serie.mode !== "td" || $("#jeu").hidden || document.hidden || !(plusieursIpad() || lire(cleDuel(), null)) || !infos) return;
   lecture = true;
   const s = serie, exo = courant;
   try {
     const r = await direct("direct.lire", { exo, exos: s.exos.map(e => e.id) });
     if (serie !== s || courant !== exo || $("#jeu").hidden) return;
+    duel = r.duel; if (!duel) ecrire(cleDuel(), null); dessinerDuel();
+    if (!plusieursIpad()) return;
     const faits = relire(s.prefixe + "-faits", {});
     let change = false;
     for (const [k, v] of Object.entries(r.statuts)) if (v > (faits[k] || 0)) { faits[k] = v; change = true; }
@@ -184,6 +187,43 @@ async function lireDirect() {
   } catch {} finally { lecture = false; }
 }
 setInterval(lireDirect, 5000);
+
+// ---------- Affrontement : des équipes se font la course pendant le TD (sans effet sur la note) ----------
+let duel = null;
+const cleDuel = () => "snt-duel-" + equipe.seance.id + "-" + equipe.cle;
+function classerDuel() {
+  return duel.equipes.map(x => ({ ...x, n: Object.keys(x.faits).length, t: Math.max(0, ...Object.values(x.faits)) })).sort((a, b) => b.n - a.n || a.t - b.t);
+}
+function dessinerDuel() {
+  const z = $("#classement");
+  if (!serie || serie.mode !== "td") return;
+  z.hidden = !duel; z.textContent = "";
+  if (!duel) return;
+  const total = serie.exos.length;
+  z.append(el("button", { type: "button", class: "lien", texte: "Affrontement " + duel.code, onclick: () => ouvrirDuel() }),
+    ...classerDuel().map((x, i) => el("span", { class: x.cle === equipe.cle ? "moi" : "", texte: (i + 1) + ". " + x.noms + " " + x.n + "/" + total + (x.n ? " · " + chrono(x.t) : "") })));
+}
+function ouvrirDuel(verifier = true) {
+  const z = $("#role-contenu"), info = el("p", { class: "doux" }); z.textContent = "";
+  $("#role-titre").textContent = "Affrontement";
+  $("#role").hidden = false; document.body.classList.add("fige");
+  const td = cat && cat.tds.find(t => t.num === equipe.seance.td), total = td ? td.exos.length : "?";
+  const appliquer = (r) => { duel = r.duel; ecrire(cleDuel(), duel ? duel.code : null); dessinerDuel(); if (!$("#role").hidden) ouvrirDuel(false); };
+  if (verifier && !duel && td) direct("direct.lire", { exo: td.exos[0].id, exos: [] }).then(r => r.duel && appliquer(r)).catch(() => {});
+  const action = (nom, d) => async () => { info.textContent = "…"; try { appliquer(await direct(nom, d())); } catch (e) { info.textContent = e.message; } };
+  if (duel) {
+    z.append(el("p", { class: "doux", texte: "Code à donner aux autres équipes :" }), el("div", { class: "salon-code", texte: duel.code }),
+      el("ul", { class: "joueurs" }, ...classerDuel().map(x => el("li", { class: x.cle === equipe.cle ? "moi" : "", texte: x.noms + " · " + x.n + "/" + total }))),
+      el("p", { class: "doux", texte: "Le classement s'affiche au-dessus des exercices. Le temps compte à partir du début du TD. Ça ne change rien à la note." }),
+      el("button", { type: "button", texte: "Quitter l'affrontement", onclick: async () => { try { await direct("duel.quitter", {}); } catch {} appliquer({ duel: null }); } }), info);
+    return;
+  }
+  const champ = el("input", { class: "code", maxlength: "4", placeholder: "Code", autocapitalize: "characters", autocorrect: "off", autocomplete: "off", spellcheck: "false", "aria-label": "Code de l'affrontement" });
+  z.append(el("p", { texte: "Faites la course avec d'autres équipes de la salle : celle qui réussit le plus d'exercices, le plus vite, gagne. Ça ne change rien à la note." }),
+    el("button", { type: "button", class: "principal gros", texte: "Créer un affrontement", onclick: action("duel.creer", () => ({})) }),
+    el("p", { class: "doux", texte: "Ou rejoins celui d'une autre équipe :" }),
+    el("div", { class: "rangee" }, champ, el("button", { type: "button", class: "principal", texte: "Rejoindre", onclick: action("duel.rejoindre", () => ({ code: champ.value })) })), info);
+}
 
 // Identifiants Py-Rates : lus dans le tableur du professeur, modifiables par l'élève
 function dessinerPyrates() {
@@ -451,6 +491,7 @@ async function ouvrir(id, suivre = false) {
   if (infos.histoire) $("#consigne").prepend(el("p", { class: "journal", texte: infos.histoire }));
   $("#classement").hidden = serie.mode !== "tournoi";
   if (serie.mode === "tournoi") dessinerClassement();
+  if (serie.mode === "td") dessinerDuel();
   if (infos.objectif && serie.mode !== "td") $("#consigne").append(el("p", { class: "doux etoiles-but", texte: "★★★ si le programme fait " + infos.objectif + " lignes ou moins (sans compter les commentaires)." }));
   zone.value = relire(serie.prefixe + "-" + id, null) ?? infos.depart;
   marques.ko = marques.indice = null; numeroter(); afficherIndice(null);
