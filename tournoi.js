@@ -1,5 +1,9 @@
 // ---------- Profil de l'élève : un prénom, gardé sur cet iPad ----------
 let profil = lire("snt-profil", null), progSale = false;
+if (profil && !profil.pin) profil = null; // profil d'avant le code perso : on le refait
+const ident = () => ({ classe: profil.classe, code: profil.code, pin: profil.pin });
+// code perso refusé (changé ou oublié) : on redemande le profil
+const pinRefuse = (e) => { if (/Code perso incorrect|code perso \(bouton/.test(e.message)) { profil = null; ecrire("snt-profil", null); majBoutonProfil(); return true; } };
 const majBoutonProfil = () => { $("#btn-profil").textContent = profil ? profil.prenom : "Profil"; };
 majBoutonProfil();
 const fermerProfil = () => { $("#profil").hidden = true; document.body.classList.remove("fige"); };
@@ -40,12 +44,30 @@ function ouvrirProfil(suite, changer = false) {
     z.textContent = "";
     const grille = el("div", { class: "grille" });
     c.eleves.filter(e => !e.groupe || e.groupe === g).sort((a, b) => prenom(a).localeCompare(prenom(b), "fr")).forEach(e =>
-      grille.append(el("button", { type: "button", class: "nom", onclick: () => choisir(c, g, e) }, el("b", { texte: prenom(e) }))));
+      grille.append(el("button", { type: "button", class: "nom", onclick: () => etapePin(c, g, e) }, el("b", { texte: prenom(e) }))));
     z.append(el("p", { texte: "Ton prénom :" }), grille, el("button", { type: "button", class: "lien", texte: "‹ Changer de groupe", onclick: () => etapeGroupe(c) }));
   };
-  const choisir = async (c, g, e) => {
+  const etapePin = async (c, g, e) => {
+    z.textContent = ""; note.textContent = "";
+    let nouveau;
+    try { nouveau = (await api("profil.entrer", { classe: c.code, code: e.code })).nouveau; } catch (err) { z.append(note); note.textContent = err.message; return; }
+    const champ = el("input", { class: "code", inputmode: "numeric", pattern: "[0-9]*", maxlength: "4", autocomplete: "off", placeholder: "• • • •", "aria-label": "Code perso" });
+    const valider = async () => {
+      const pin = champ.value.trim();
+      if (!/^\d{4}$/.test(pin)) return void (note.textContent = "Le code perso fait 4 chiffres.");
+      note.textContent = "Vérification…";
+      try { await api("profil.entrer", { classe: c.code, code: e.code, pin }); choisir(c, g, e, pin); }
+      catch (err) { note.textContent = err.message; champ.value = ""; }
+    };
+    champ.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); valider(); } });
+    z.append(el("p", {}, el("b", { texte: prenom(e) }), nouveau ? " : choisis ton code perso à 4 chiffres. Retiens-le, il protège ta progression. Si tu l'oublies, le professeur le retrouve." : " : tape ton code perso."),
+      el("div", { class: "rangee" }, champ, el("button", { type: "button", class: "principal", texte: "Valider", onclick: valider })), note,
+      el("button", { type: "button", class: "lien", texte: "‹ Ce n'est pas moi", onclick: () => etapePrenom(c, g) }));
+    champ.focus();
+  };
+  const choisir = async (c, g, e, pin) => {
     if (profil && profil.code !== e.code) { await envoyerProgression(); garder("snt-libre-faits", {}); garder("snt-etoiles", {}); } // iPad prêté : on ne mélange pas deux élèves
-    profil = { classe: c.code, groupe: g, code: e.code, prenom: prenom(e) };
+    profil = { classe: c.code, groupe: g, code: e.code, prenom: prenom(e), pin };
     ecrire("snt-profil", profil); majBoutonProfil(); fermerProfil();
     progSale = true; await envoyerProgression();
     suite && suite();
@@ -67,10 +89,10 @@ function progressionModifiee() { progSale = true; }
 async function envoyerProgression() {
   if (!profil || !progSale) return;
   progSale = false;
-  try { fusionLocale((await api("progression.ecrire", { classe: profil.classe, code: profil.code, donnees: { faits: relire("snt-libre-faits", {}), etoiles: relire("snt-etoiles", {}) } })).donnees); }
-  catch { progSale = true; }
+  try { fusionLocale((await api("progression.ecrire", { ...ident(), donnees: { faits: relire("snt-libre-faits", {}), etoiles: relire("snt-etoiles", {}) } })).donnees); }
+  catch (e) { progSale = !pinRefuse(e); }
 }
-if (profil) api("progression.lire", { classe: profil.classe, code: profil.code }).then(r => fusionLocale(r.donnees)).catch(() => {});
+if (profil) api("progression.lire", ident()).then(r => fusionLocale(r.donnees)).catch(pinRefuse);
 setInterval(envoyerProgression, 30000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) envoyerProgression(); });
 
@@ -106,14 +128,14 @@ function accueilTournoi() {
   const creer = async () => {
     const v = choix.value, serieT = v[0] === "z" ? cat.zones[+v.slice(1)] : cat.chapitres[+v.slice(1)];
     infoT("Création du salon…");
-    try { entrerSalon(await api("tournoi.creer", { classe: profil.classe, code: profil.code, exos: serieT.exos.slice(0, n).map(e => e.id), titre: serieT.titre })); }
-    catch (e) { infoT(e.message, "ko"); }
+    try { entrerSalon(await api("tournoi.creer", { ...ident(), exos: serieT.exos.slice(0, n).map(e => e.id), titre: serieT.titre })); }
+    catch (e) { infoT(e.message, "ko"); if (pinRefuse(e)) ouvrirProfil(ouvrirTournoi); }
   };
   const champ = el("input", { class: "code", maxlength: "4", placeholder: "Code", autocapitalize: "characters", autocorrect: "off", autocomplete: "off", spellcheck: "false", "aria-label": "Code du salon" });
   const rejoindre = async (code) => {
     infoT("Connexion au salon…");
-    try { entrerSalon(await api("tournoi.rejoindre", { classe: profil.classe, code: profil.code, salon: code })); }
-    catch (e) { infoT(e.message, "ko"); }
+    try { entrerSalon(await api("tournoi.rejoindre", { ...ident(), salon: code })); }
+    catch (e) { infoT(e.message, "ko"); if (pinRefuse(e)) ouvrirProfil(ouvrirTournoi); }
   };
   champ.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); rejoindre(champ.value); } });
   const salons = el("div", { class: "salons" }, el("p", { class: "doux", texte: "Chargement…" }));
@@ -148,7 +170,7 @@ async function lireTournoi() {
     if (!T) return;
     T.d = r;
     if (!$("#tournoi").hidden) dessinerTournoi();
-    if (!$("#jeu").hidden && serie && serie.mode === "tournoi") { dessinerClassement(); if (phaseT() === "fin") ouvrirTournoi(); }
+    if (!$("#jeu").hidden && serie && serie.mode === "tournoi") { dessinerClassement(); if (phaseT() === "fin" || r.salon.manche !== T.vue) ouvrirTournoi(); }
   } catch (e) {
     if (/n'existe plus/.test(e.message)) { T = null; ecrire("snt-tournoi", null); if (!$("#tournoi").hidden) accueilTournoi(); infoT(e.message, "ko"); }
   } finally { lectureT = false; }
@@ -183,7 +205,7 @@ function dessinerTournoi() {
       createur ? el("button", { type: "button", class: "principal large", texte: "Lancer la partie", onclick: lancerT }) : el("p", { class: "doux", texte: "Le créateur du salon va lancer la partie." })), quitter);
     return;
   }
-  if (ph === "decompte") { z.append(el("div", { class: "decompte", texte: String(Math.max(1, Math.ceil((s.depart - maintenantT()) / 1000))) }), joueurs); return; }
+  if (ph === "decompte") { z.append(el("div", { class: "decompte", texte: (k => k > 3 ? "Prêts ?" : String(Math.max(1, k)))(Math.ceil((s.depart - maintenantT()) / 1000)) }), joueurs); return; }
   if (ph === "partie" && T.vue !== s.manche) return demarrerPartie();
   const r = rangs(), fin = ph === "fin";
   if (fin) {

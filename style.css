@@ -207,3 +207,5 @@ table.rangs tr.moi td{background:var(--accent-doux);font-weight:600}
 .salons{display:grid;gap:8px;margin-top:10px}
 .salons button{text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center}
 select{background:#fff;border-color:var(--bord);width:100%}
+.journal.rival{display:flex;gap:14px;align-items:center}
+.journal .portrait{flex:0 0 64px;width:64px;height:64px;border-radius:50%;border:2px solid #c9a227}

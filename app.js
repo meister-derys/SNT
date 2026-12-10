@@ -107,6 +107,7 @@ function dessinerTd() {
   }
   const td = cat && cat.tds.find(t => t.num === s.td);
   z.append(el("p", {}, el("b", { texte: "TD " + s.td + (td ? " : " + td.titre : "") }), el("span", { texte: " · jusqu'à " + heure(s.fin) })));
+  if (td) z.append(journal(td.debut));
   if (td) z.append(el("p", { class: "doux", texte: td.but + " " + td.exos.length + " exercices, environ " + td.exos.reduce((a, e) => a + e.minutes, 0) + " minutes." + (equipe.codes.length < 2 ? "" : equipe.jeton ? " Chacun sur son iPad : à chaque exercice, un pilote tape le code et les autres l'aident. Les rôles tournent." : " Changez de clavier à chaque exercice.") }));
   z.append(el("button", { type: "button", class: "principal large", id: "commencer", texte: "Commencer le TD ▶", onclick: commencerTd }));
   if (equipe.jeton) z.append(el("p", {}, el("button", { type: "button", id: "aller-duel", texte: "Affronter d'autres équipes", onclick: () => ouvrirDuel() })));
@@ -488,7 +489,7 @@ async function ouvrir(id, suivre = false) {
   $("#lancer").textContent = role === "copilote" ? "▶ Tester" : "▶ Exécuter";
   $("#jeu .aides").hidden = role === "pilote";
   $("#consigne").innerHTML = "<h2>" + (i + 1) + ". " + infos.titre + (e.points ? " <span class='doux'>(" + e.points + " points · environ " + e.minutes + " min)</span>" : "") + "</h2>" + infos.consigne;
-  if (infos.histoire) $("#consigne").prepend(el("p", { class: "journal", texte: infos.histoire }));
+  if (infos.histoire) $("#consigne").prepend(journal(infos.histoire));
   $("#classement").hidden = serie.mode !== "tournoi";
   if (serie.mode === "tournoi") dessinerClassement();
   if (serie.mode === "td") dessinerDuel();
@@ -546,6 +547,8 @@ $("#lancer").onclick = async () => {
           txt = "★".repeat(r.etoiles) + "☆".repeat(3 - r.etoiles) + "  " + txt + (r.etoiles < 3 ? " Pour 3 étoiles : " + r.objectif + " lignes ou moins." : "");
         }
         dire(txt, "ok");
+        if (infos.fin) msg.append(journal(infos.fin));
+        boutonSuivant(s, id);
       }
       else { expliquerErreur(r); if (s.mode === "libre" && ++essais >= 3 && infos.solution) { $("#solution").hidden = false; $("#solution pre").textContent = infos.solution; } }
     }
@@ -563,7 +566,7 @@ $("#lancer").onclick = async () => {
   if (s.mode !== "td" || rend) if (statut >= (faits[id] || 0)) { faits[id] = statut; garder(s.prefixe + "-faits", faits); }
   if (s.mode === "libre" && statut) progressionModifiee();
   if (s.mode === "tournoi" && statut === 2) tournoiReussi(id, etoiles);
-  if (rend && moi === jeton) envoyerDirect({ exo: id, programme, message: msg.textContent, ok: statut === 2, statut });
+  if (rend && moi === jeton) envoyerDirect({ exo: id, programme, message: msg.textContent.replace(/(Exercice suivant|Retour à la liste) ›$/, ""), ok: statut === 2, statut });
   if (rend) {
     const file = relire("snt-file", []);
     file.push({ n: Date.now() + Math.random(), classe: classe.code, codes: equipe.codes, seance: equipe.seance.id, exo: id, programme, statut });
@@ -572,6 +575,29 @@ $("#lancer").onclick = async () => {
   occupe = false;
   if (moi === jeton) { pastilles(); $("#lancer").disabled = false; }
 };
+// Le récit : MISTA D. RICE, le rival de la mission, a son portrait à côté de chacune de ses apparitions
+const PORTRAIT = '<svg class="portrait" viewBox="13 9 54 54" role="img" aria-label="MISTA D. RICE"><rect x="0" y="0" width="80" height="80" fill="#2a1d3a"/>'
+  + '<path d="M12 80c2-15 13-22 28-22s26 7 28 22z" fill="#1c1c22"/><path d="M33 58l7 10 7-10z" fill="#f4f1ea"/><path d="M38.5 61h3l1 9-2.5 3-2.5-3z" fill="#c9a227"/>'
+  + '<path d="M34 52h12v8l-6 4-6-4z" fill="#5c3a21"/><circle cx="25.5" cy="37" r="3" fill="#5c3a21"/><circle cx="54.5" cy="37" r="3" fill="#5c3a21"/><ellipse cx="40" cy="36" rx="15" ry="18" fill="#6b4226"/>'
+  + '<path d="M25 33c0-12 6-18 15-18s15 6 15 18c-2-6-6-9-15-9s-13 3-15 9z" fill="#141414"/>'
+  + '<path d="M28.5 42c1.5 7 5.5 11.5 11.5 11.5s10-4.5 11.5-11.5c-2 3-4 4.5-6 4.8-1.5-1.5-3.5-2-5.5-2s-4 .5-5.5 2c-2-.3-4-1.8-6-4.8z" fill="#1a1a1a"/><path d="M36 48.5c2.5 1.2 5.5 1.2 8 0" stroke="#e8d9c8" stroke-width="1.4" fill="none" stroke-linecap="round"/>'
+  + '<circle cx="34" cy="36" r="4.6" fill="none" stroke="#c9a227" stroke-width="1.6"/><circle cx="46" cy="36" r="4.6" fill="none" stroke="#c9a227" stroke-width="1.6"/><path d="M38.6 36h2.8" stroke="#c9a227" stroke-width="1.6"/>'
+  + '<circle cx="34" cy="36.5" r="1.3" fill="#141414"/><circle cx="46" cy="36.5" r="1.3" fill="#141414"/><path d="M30 30.5l7-1.2M50 30.5l-7-1.2" stroke="#141414" stroke-width="1.8" stroke-linecap="round"/></svg>';
+function journal(texte) {
+  const p = el("p", { class: "journal" });
+  if (/MISTA D\. RICE|M\. D\. R\./.test(texte)) { p.classList.add("rival"); p.innerHTML = PORTRAIT; }
+  p.append(el("span", { texte }));
+  return p;
+}
+// après une réussite : aller directement à l'exercice suivant (en TD : le prochain pas encore réussi)
+function boutonSuivant(s, id) {
+  if (s.mode === "tournoi" || role === "copilote") return;
+  const i = s.exos.findIndex(e => e.id === id), faits = relire(s.prefixe + "-faits", {});
+  const suiv = s.mode === "td" ? [...s.exos.slice(i + 1), ...s.exos.slice(0, i)].find(e => faits[e.id] !== 2) : s.exos[i + 1];
+  if (s.mode === "td" && !suiv) { const td = cat.tds.find(t => t.num === equipe.seance.td); return void msg.append(el("p", { texte: "Tous les exercices du TD sont réussis." }), journal(td.fin)); }
+  msg.append(el("p", {}, el("button", { type: "button", class: "principal", id: "suivant", texte: suiv ? "Exercice suivant ›" : "Retour à la liste ›",
+    onclick: () => suiv ? ouvrir(suiv.id) : $("#jeu [data-retour]").onclick() })));
+}
 $("#raz").onclick = () => { if (infos && confirm("Revenir au programme de départ ?")) { zone.value = infos.depart; modifie(); } };
 function modifie() {
   if (!infos) return;

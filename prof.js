@@ -32,13 +32,14 @@ function afficherEleves() {
   $("#suivi").textContent = etat.suivi || "non renseigné";
   $("#copier-suivi").hidden = !etat.suivi;
   const t = $("#etat-eleves"); if (t.contains(document.activeElement)) return; t.textContent = "";
-  t.append(el("tr", {}, ...["Élève", "Groupe", "Identifiant Py-Rates", "Modifié par l'élève"].map(x => el("th", { texte: x }))));
+  t.append(el("tr", {}, ...["Élève", "Groupe", "Identifiant Py-Rates", "Modifié par l'élève", "Code perso"].map(x => el("th", { texte: x }))));
   for (const e of etat.eleves) {
     const choix = el("select", { "aria-label": "Groupe de " + e.eleve }, el("option", { value: "", texte: "—" }), ...Object.keys(etat.groupes).map(g => el("option", { value: g, texte: g })));
     choix.value = e.groupe;
     choix.onchange = proteger(async () => { await prof("groupe", { code: e.code, groupe: choix.value }); choix.blur(); await actualiser(); });
     t.append(el("tr", {}, el("td", { class: "gauche", texte: e.eleve }), el("td", {}, choix), el("td", {}, e.identifiant ? el("code", { texte: e.identifiant }) : el("span", { class: "doux", texte: "aucun" })),
-      el("td", { class: "gauche doux", texte: e.modifie ? quandFr(e.modifie) + (e.ancien ? " (avant : " + e.ancien + ")" : "") : "" })));
+      el("td", { class: "gauche doux", texte: e.modifie ? quandFr(e.modifie) + (e.ancien ? " (avant : " + e.ancien + ")" : "") : "" }),
+      el("td", {}, e.pin ? el("code", { texte: e.pin }) : el("span", { class: "doux", texte: "aucun" }))));
   }
 }
 $("#copier-suivi").onclick = async () => {
@@ -109,3 +110,9 @@ $("#csv").onclick = () => {
   el("a", { href: URL.createObjectURL(new Blob(["﻿" + l.map(r => r.map(c).join(";")).join("\r\n")], { type: "text/csv" })), download: "notes_TD" + detail.seance.td + ".csv" }).click();
 };
 setInterval(() => { if (detail && !document.hidden && Date.now() + decalage < detail.seance.fin + 180000) charger().catch(e => dire(e.message, "ko")); }, 20000);
+
+$("#voir-corriges").onclick = proteger(async () => {
+  const z = $("#corriges"), c = (await prof("corriges")).corriges; z.textContent = "";
+  for (const td of cat.tds) z.append(el("details", { class: "chapitre" }, el("summary", {}, el("b", { texte: nomTd(td.num) })),
+    ...(c[td.num] || []).map((x, i) => { const e = td.exos.find(e => e.id === x.id); return el("div", { class: "bloc" }, el("h3", { texte: (i + 1) + ". " + (e ? e.titre + " (" + e.points + " points)" : x.id) }), el("p", { texte: x.explication }), el("pre", { texte: x.code })); })));
+});

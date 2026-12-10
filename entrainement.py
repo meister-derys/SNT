@@ -342,49 +342,71 @@ EXOS.update(EXPEDITION)
 
 # ---------- Journal de bord (histoire) ----------
 JOURNAL = {
- "b1": "Sol 1. Le rover Ares vient de se poser dans le cratère Jezero. Premier essai des moteurs.",
+ "b1": "Sol 1. Le rover Ares vient de se poser dans le cratère Jezero. À la radio, une voix calme, presque amusée : « Bienvenue sur Mars. Je suis MISTA D. RICE. Les cristaux de cette planète seront à moi avant d'être à vous. » Premier essai des moteurs.",
  "b2": "Sol 2. La base est derrière un rocher. Il faut apprendre à tourner.",
  "b3": "Sol 3. Les capteurs repèrent un cristal de glace. La base veut un échantillon.",
  "b4": "Sol 4. Le chemin longe une falaise.",
- "b5": "Sol 5. Le terrain monte en escalier vers le bord du cratère.",
+ "b5": "Sol 5. Le terrain monte en escalier vers le bord du cratère. Au loin, un rover noir et or file vers le nord : celui de MISTA D. RICE.",
  "f1": "Sol 8. Plaine d'Utopia : une longue ligne droite. Le centre de contrôle demande un programme court.",
  "f2": "Sol 9. Un filon de cristaux, un sur chaque case.",
  "f3": "Sol 10. Quatre cristaux aux coins d'un ancien bassin.",
  "f4": "Sol 11. Une grande pente en marches.",
  "f5": "Sol 12. Des rochers en créneaux, un cristal sur chacun.",
- "f6": "Sol 13. Le chemin s'enroule autour d'une butte.",
- "v1": "Sol 15. Mont Gale. Les sas de la zone sont fermés par des codes écrits sur des balises.",
+ "f6": "Sol 13. Le chemin s'enroule autour d'une butte. Gravé dans la roche : « Joli travail. Mais j'ai trois jours d'avance. M. D. R. »",
+ "v1": "Sol 15. Mont Gale. MISTA D. RICE a verrouillé les sas de la zone, avec des codes écrits sur des balises. Il aime les énigmes.",
  "v2": "Sol 16. Nouveau sas, nouveau calcul.",
  "v3": "Sol 17. Ce sas utilise deux balises.",
  "v4": "Sol 18. Le relevé radar donne la longueur du couloir.",
  "v5": "Sol 19. Trois tronçons, une porte au bout.",
- "s1": "Sol 22. Valles Marineris. Les cristaux ne sont jamais au même endroit.",
+ "s1": "Sol 22. Valles Marineris. MISTA D. RICE est passé avant vous et a dispersé les cristaux : ils ne sont jamais au même endroit.",
  "s2": "Sol 23. Un chemin en U au fond du canyon.",
  "s3": "Sol 24. Un carrefour. La balise indique la bonne route.",
  "s4": "Sol 25. Trois routes possibles.",
- "w1": "Sol 28. Bassin d'Hellas. La tempête brouille le radar : on ne connaît plus les distances.",
+ "w1": "Sol 28. Bassin d'Hellas. Une tempête se lève, et MISTA D. RICE en profite pour brouiller votre radar : on ne connaît plus les distances.",
  "w2": "Sol 29. Deux couloirs dans la poussière.",
  "w3": "Sol 30. Le sas demande la distance parcourue.",
  "w4": "Sol 31. Cristaux éparpillés par le vent.",
  "w5": "Sol 32. Le sas veut savoir combien de cristaux le rover transporte.",
- "x1": "Sol 35. Expédition vers Olympus Mons. La batterie a souffert de la tempête.",
+ "x1": "Sol 35. Cap sur Olympus Mons, où MISTA D. RICE a installé sa base. La batterie a souffert de la tempête.",
  "x2": "Sol 36. Une piste équipée de panneaux solaires.",
  "x3": "Sol 37. Un tourbillon de poussière balaie le chemin.",
  "x4": "Sol 38. Le vent se lève : trois tourbillons.",
  "x5": "Sol 39. Une crevasse. Un ancien levier commande un pont.",
  "x6": "Sol 40. Trois crevasses de suite.",
- "x7": "Sol 41. Dernière étape avant le sommet d'Olympus Mons.",
- "r1": "Mission TD. Rappel des bases avant de construire ses propres instructions.",
- "r2": "Mission TD. Un escalier : toujours le même mouvement.",
- "r3": "Mission TD. Des couloirs de longueurs différentes.",
- "r4": "Mission TD. La spirale du cratère.",
- "r5": "Mission TD. Les balises donnent les longueurs.",
- "r6": "Mission TD. Les sas calculent leur code.",
- "r7": "Mission TD. Plus de balises, il faut mesurer.",
- "r8": "Mission TD. La grande récolte.",
+ "x7": "Sol 41. Le face-à-face. MISTA D. RICE attend au sommet d'Olympus Mons, derrière sa porte. « Montrez-moi ce que vous savez faire. » Tout ce que vous avez appris, dans un seul programme.",
+ # TD 1 : l'équipe au sol écrit les premières routines du rover
+ "r1": "TD 1 · Centre de contrôle. MISTA D. RICE a tout effacé, mais le rover comprend toujours les boucles. Premier ordre : un trajet propre, sans recopier dix fois la même ligne.",
+ "r2": "TD 1 · Un escalier de roche, un cristal sur chaque marche. Plutôt que de tout dicter au rover, apprenez-lui le mouvement une fois pour toutes : une fonction.",
+ "r3": "TD 1 · Des couloirs de longueurs différentes. Une seule fonction, avancer_de(n), et le rover saura tous les parcourir.",
+ "r4": "TD 1 · Une spirale autour d'un vieux cratère. Chaque côté est plus court que le précédent : la boucle choisit la longueur.",
+ "r5": "TD 1 · Dernier ordre du jour : les balises plantées sur le terrain donnent les longueurs. Le rover lit, puis avance.",
+ # TD 2 : semaine Mars en ville, puis retour aux commandes
+ "m1": "TD 2 · Semaine « Mars » en ville. Le cinéma passe le film de la mission et sa caisse a été piratée : il lui faut une fonction qui calcule le prix.",
+ "m2": "TD 2 · Au musée des sciences, l'expo Mars attire du monde. Le prix du billet dépend de l'âge du visiteur.",
+ "r6": "TD 2 · Retour aux commandes. MISTA D. RICE a changé les codes des sas de Mont Gale : c'est le rover qui doit les calculer.",
+ "r7": "TD 2 · Les balises ont disparu, sans doute un coup de MISTA D. RICE. Le rover doit mesurer les couloirs tout seul et rendre la mesure.",
+ "r8": "TD 2 · Dernière mission : la grande récolte. Combien de cristaux le rover rapporte-t-il à la base ?",
+ # TD 3 : le service météo choisit où installer une station
+ "d0": "TD 3 · Le service météo de la mission cherche une ville pour sa station d'essai sur Terre. Son fichier de villes vient d'arriver : on regarde d'abord la première ligne.",
+ "d1": "TD 3 · Premier chiffre demandé par le service météo : combien de villes compte le fichier ?",
+ "d2": "TD 3 · La station doit être près d'une grande ville. Il faut filtrer le fichier, et vite : MISTA D. RICE a déjà repéré un terrain.",
+ "d3": "TD 3 · Le service fait ses comptes région par région : combien d'habitants au total ?",
+ "d4": "TD 3 · Les essais demandent un climat dans la moyenne. Quelle est la température moyenne ?",
+ "d5": "TD 3 · Dernière question avant de choisir : où fait-il le plus chaud ?",
+ # TD 4 : le journal du lycée prépare un numéro spécial
+ "i1": "TD 4 · Le journal du lycée prépare un numéro spécial sur la mission. Première retouche : ne garder que le rouge, comme sur les photos de Mars.",
+ "i2": "TD 4 · Pour la couverture, le graphiste veut un effet négatif.",
+ "i3": "TD 4 · Les pages intérieures sont imprimées en noir et blanc : il faut une version en niveaux de gris.",
+ "i5": "TD 4 · Une photo est trop sombre. On l'éclaircit, sans jamais dépasser 255.",
+ "i4": "TD 4 · MISTA D. RICE a barbouillé le tampon du club d'astronomie. On le refait : du noir et du blanc, rien d'autre.",
+ "i6": "TD 4 · L'affiche de la soirée de lancement : seulement trois couleurs, très contrastées.",
+ "i7": "TD 4 · Avant d'imprimer, l'imprimeur veut savoir combien de pixels sont sombres : ce sont eux qui usent l'encre.",
 }
 for k, v in JOURNAL.items():
     EXOS[k]["histoire"] = v
+# fin de la campagne, affichée quand la dernière mission est réussie
+EXOS["x7"]["fin"] = ("MISTA D. RICE regarde le rover franchir sa porte, puis sourit. « Bien joué. Vous programmez mieux que je ne le pensais. » "
+                     "Il vous tend la main. La mission Ares est accomplie, et vous avez gagné le respect de votre plus grand rival.")
 
 ZONES = [
  ("Cratère Jezero", "Instructions", ["b1", "b2", "b3", "b4", "b5"]),
@@ -533,14 +555,14 @@ def meme_ligne_liste(o, a):
 # ---------- Catalogue et fiche ----------
 def catalogue():
     t = lambda i: {"id": i, "titre": EXOS[i]["titre"], "type": EXOS[i]["type"]}
-    return json.dumps({"tds": [dict(num=d["num"], titre=d["titre"], but=d["but"], exos=[dict(t(i), points=p, minutes=m) for i, p, m in d["exos"]]) for d in TDS],
+    return json.dumps({"tds": [dict(num=d["num"], titre=d["titre"], but=d["but"], debut=d["debut"], fin=d["fin"], exos=[dict(t(i), points=p, minutes=m) for i, p, m in d["exos"]]) for d in TDS],
                        "entrainement": [t(i) for i in ENTRAINEMENT],
                        "chapitres": [dict(titre=a, but=b, exos=[t(i) for i in ids]) for a, b, ids in CHAPITRES],
                        "zones": [dict(titre=a, notion=n, exos=[t(i) for i in ids]) for a, n, ids in ZONES]})
 
 def fiche(ident, graine):
     n = EXOS[ident]
-    d = {k: n.get(k) for k in ("type", "titre", "consigne", "depart", "lignes", "aide", "solution", "memo", "histoire")}
+    d = {k: n.get(k) for k in ("type", "titre", "consigne", "depart", "lignes", "aide", "solution", "memo", "histoire", "fin")}
     if n.get("solution") and n["type"] == "robot":
         d["objectif"] = nb_lignes(n["solution"])
     if n["type"] == "robot":

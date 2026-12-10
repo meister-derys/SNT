@@ -454,12 +454,20 @@ EXOS["e7"] = dict(type="robot", titre="Grandes marches", gen=e7, lignes=10, defs
 # (exercice, points, durée indicative en minutes) : chaque TD vise 45 à 50 minutes
 TDS = [
  dict(num=1, titre="Mes premières fonctions", but="Donner un nom à un morceau de programme, puis le réutiliser.",
+      debut="Mission Ares, jour 1. Cette nuit, quelqu'un s'est introduit au centre de contrôle et a effacé les routines du rover. Sur l'écran, un seul message : « Bonne chance. MISTA D. RICE ». Votre équipe doit tout reprogrammer.",
+      fin="Le rover répond de nouveau et le centre de contrôle applaudit. Mais dans le journal du système, une ligne clignote : « Ce n'est que le début. M. D. R. »",
       exos=[("r1", 3, 6), ("r2", 4, 8), ("r3", 4, 9), ("r4", 4, 11), ("r5", 5, 13)]),
  dict(num=2, titre="Des fonctions qui répondent", but="Utiliser return pour obtenir un résultat.",
+      debut="Semaine « Mars » en ville. Pour gâcher la fête, MISTA D. RICE a fait planter les caisses du cinéma et du musée. Et ce n'est pas tout : il a aussi changé les codes des sas sur Mars.",
+      fin="Les caisses tournent, les sas s'ouvrent, la récolte est à la base. MISTA D. RICE a perdu cette manche. On raconte qu'il s'intéresse maintenant aux données météo…",
       exos=[("m1", 2, 4), ("m2", 3, 7), ("r6", 4, 11), ("r7", 5, 12), ("r8", 6, 13)]),
  dict(num=3, titre="Fouiller des données", but="Parcourir, filtrer et calculer sur un tableau de données.",
+      debut="Le service météo de la mission doit choisir une ville pour sa station d'essai. MISTA D. RICE veut l'emplacement pour lui, et il compte sur une chose : que personne ne sache lire le fichier à temps.",
+      fin="La ville est choisie, la station sera construite. Furieux, MISTA D. RICE annonce qu'il s'en prendra à la dernière chose qui reste : les photos de la mission.",
       exos=[("d0", 2, 4), ("d1", 3, 6), ("d2", 4, 10), ("d3", 4, 9), ("d4", 3, 8), ("d5", 4, 11)]),
  dict(num=4, titre="Retoucher une image", but="Transformer et analyser une image en agissant sur ses pixels.",
+      debut="Le journal du lycée prépare un numéro spécial sur la mission. Cette nuit, MISTA D. RICE a abîmé toutes les photos de l'imprimerie. Il faut les retoucher avant le bouclage.",
+      fin="Le numéro spécial est imprimé. En dernière page, une photo de MISTA D. RICE démasqué, en niveaux de gris. Mission Ares accomplie : merci à toute l'équipe au sol.",
       exos=[("i1", 2, 5), ("i2", 3, 6), ("i3", 3, 7), ("i5", 3, 7), ("i4", 3, 8), ("i6", 3, 7), ("i7", 3, 9)]),
 ]
 ENTRAINEMENT = ["e1", "e2", "e3", "e4", "e5", "e6", "e7"]
@@ -566,5 +574,5 @@ def fiche(ident, graine):
 
 def catalogue():
     t = lambda i: {"id": i, "titre": EXOS[i]["titre"], "type": EXOS[i]["type"]}
-    return json.dumps({"tds": [dict(num=d["num"], titre=d["titre"], but=d["but"], exos=[dict(t(i), points=p, minutes=m) for i, p, m in d["exos"]]) for d in TDS],
+    return json.dumps({"tds": [dict(num=d["num"], titre=d["titre"], but=d["but"], debut=d["debut"], fin=d["fin"], exos=[dict(t(i), points=p, minutes=m) for i, p, m in d["exos"]]) for d in TDS],
                        "entrainement": [t(i) for i in ENTRAINEMENT]})
