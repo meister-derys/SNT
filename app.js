@@ -4,7 +4,7 @@ const zone = $("#code"), msg = $("#message");
 const dire = (t, c = "") => { msg.textContent = t; msg.className = "message " + c; };
 const annonce = (id) => (t, c = "") => { $(id).hidden = !t; $(id).textContent = t; $(id).className = "message " + c; };
 const informer = annonce("#info"), informerEspace = annonce("#info-espace");
-const montrer = (id) => { for (const v of ["accueil", "espace", "liste", "jeu"]) $("#" + v).hidden = v !== id; scrollTo(0, 0); };
+const montrer = (id) => { for (const v of ["accueil", "espace", "liste", "jeu", "tournoi"]) $("#" + v).hidden = v !== id; scrollTo(0, 0); };
 const maintenant = () => Date.now() + decalage;
 const heure = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
@@ -360,7 +360,8 @@ $("#aller-corriges").onclick = async () => {
 $("#liste [data-retour]").onclick = () => montrer(retourListe === "espace" && equipe ? "espace" : "accueil");
 $("#jeu [data-retour]").onclick = () => {
   anim++; jeton++; clearTimeout(minuteur);
-  if (serie.mode === "td" && equipe) ouvrirEspace(); else listeEntrainement();
+  if (serie.mode === "libre") envoyerProgression();
+  if (serie.mode === "td" && equipe) ouvrirEspace(); else if (serie.mode === "tournoi") ouvrirTournoi(); else listeEntrainement();
 };
 
 // ---------- Dessin de la mission (mars.js) ----------
@@ -448,7 +449,9 @@ async function ouvrir(id, suivre = false) {
   $("#jeu .aides").hidden = role === "pilote";
   $("#consigne").innerHTML = "<h2>" + (i + 1) + ". " + infos.titre + (e.points ? " <span class='doux'>(" + e.points + " points · environ " + e.minutes + " min)</span>" : "") + "</h2>" + infos.consigne;
   if (infos.histoire) $("#consigne").prepend(el("p", { class: "journal", texte: infos.histoire }));
-  if (infos.objectif && serie.mode === "libre") $("#consigne").append(el("p", { class: "doux etoiles-but", texte: "★★★ si le programme fait " + infos.objectif + " lignes ou moins (sans compter les commentaires)." }));
+  $("#classement").hidden = serie.mode !== "tournoi";
+  if (serie.mode === "tournoi") dessinerClassement();
+  if (infos.objectif && serie.mode !== "td") $("#consigne").append(el("p", { class: "doux etoiles-but", texte: "★★★ si le programme fait " + infos.objectif + " lignes ou moins (sans compter les commentaires)." }));
   zone.value = relire(serie.prefixe + "-" + id, null) ?? infos.depart;
   marques.ko = marques.indice = null; numeroter(); afficherIndice(null);
   $("#carte").hidden = infos.type !== "robot"; $("#memo-robot").hidden = infos.type !== "robot" || role === "pilote"; $("#images").hidden = infos.type !== "image";
@@ -482,12 +485,12 @@ $("#lancer").onclick = async () => {
   if (!infos || occupe) return;
   occupe = true; $("#lancer").disabled = true; zone.blur(); clearTimeout(minuteur); clearTimeout(minuteurDirect); versionSaisie++; afficherIndice(null);
   const id = courant, s = serie, programme = nettoyer(zone.value), moi = jeton;
-  let statut = 0;
+  let statut = 0, etoiles = 0;
   dire("Exécution…");
   try {
     if (!pret) await preparer();
     const r = await demander("lancer", [id, programme, Math.floor(Math.random() * 1e5)], 7000);
-    statut = r.statut;
+    statut = r.statut; etoiles = r.etoiles || 0;
     if (moi === jeton) {
       $("#sortie").hidden = !r.sortie; $("#sortie").textContent = r.sortie;
       if (infos.type === "robot") { $("#carte").scrollIntoView({ block: "nearest", behavior: "smooth" }); await animer(r); }
@@ -517,6 +520,8 @@ $("#lancer").onclick = async () => {
   const rend = s.mode === "td" && role !== "copilote";
   const faits = relire(s.prefixe + "-faits", {});
   if (s.mode !== "td" || rend) if (statut >= (faits[id] || 0)) { faits[id] = statut; garder(s.prefixe + "-faits", faits); }
+  if (s.mode === "libre" && statut) progressionModifiee();
+  if (s.mode === "tournoi" && statut === 2) tournoiReussi(id, etoiles);
   if (rend && moi === jeton) envoyerDirect({ exo: id, programme, message: msg.textContent, ok: statut === 2, statut });
   if (rend) {
     const file = relire("snt-file", []);

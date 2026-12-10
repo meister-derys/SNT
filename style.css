@@ -3,7 +3,10 @@
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.47 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Arial,sans-serif;letter-spacing:-.2px;-webkit-font-smoothing:antialiased;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .barre{position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;background:var(--barre);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:#f5f5f7;padding:calc(10px + env(safe-area-inset-top)) 20px 10px;font-size:15px}
-.barre span:last-child{font-size:12px;opacity:.7;letter-spacing:1.5px}
+.signature{font-size:12px;opacity:.7;letter-spacing:1.5px}
+.barre-droite{display:flex;align-items:center;gap:14px}
+.profil-btn{min-height:36px;padding:4px 16px;border-radius:999px;background:rgba(255,255,255,.14);border:0;color:#fff;font-size:15px}
+.profil-btn:active{background:rgba(255,255,255,.24)}
 .page{max-width:1180px;margin:0 auto;padding:20px 20px 32px}
 .etroit{max-width:700px}
 h1{font-size:34px;line-height:1.1;margin:10px 0 18px;font-weight:600;letter-spacing:-.6px}
@@ -142,7 +145,7 @@ pre.resultat{background:#fff;color:var(--texte);border:1px solid var(--bord);mar
 .scratch{font-size:14px}
 .scratch b{background:#ffab19;color:#fff;border-radius:4px;padding:1px 8px;font-weight:600}
 body.fige{overflow:hidden}
-#role-contenu{background:#fff;padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:8px;overflow-y:auto}
+#role-contenu,#profil-contenu{background:#fff;padding:14px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:8px;overflow-y:auto}
 .bandeau{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--accent-doux);border-radius:12px;padding:8px 12px;margin-bottom:8px;font-size:15px}
 .bandeau .lien{font-size:15px}
 
@@ -182,3 +185,25 @@ button.mission .m-num { grid-row: 1 / 3; align-self: center; width: 28px; height
 button.mission.fait .m-num { background: #3f9e5a; }
 button.mission .m-nom { font-size: .92rem; line-height: 1.2; }
 button.mission .m-et { color: #c58a00; letter-spacing: 1px; font-size: .9rem; }
+
+/* tournoi */
+.salon-code{font:600 44px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:8px;margin:6px 0 4px}
+.joueurs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:0;list-style:none}
+.joueurs li{background:#f5f5f7;border-radius:999px;padding:6px 14px}
+.joueurs li.moi{background:var(--accent-doux);color:var(--accent);font-weight:600}
+.decompte{font-size:120px;font-weight:600;text-align:center;letter-spacing:-2px;margin:30px 0;color:var(--accent)}
+.classement{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;font-size:15px}
+.classement span{background:#fff;border-radius:999px;padding:4px 12px}
+.classement span.moi{background:var(--accent);color:#fff}
+.podium{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;gap:10px;margin:18px 0;text-align:center}
+.podium div{background:#fff;border-radius:16px 16px 0 0;padding:12px 6px}
+.podium b{display:block;font-size:19px}
+.podium .p1{min-height:150px;background:#fff4d6}
+.podium .p2{min-height:115px}
+.podium .p3{min-height:90px}
+.podium .rang{font-size:30px;font-weight:600;color:var(--doux)}
+table.rangs td,table.rangs th{text-align:left}
+table.rangs tr.moi td{background:var(--accent-doux);font-weight:600}
+.salons{display:grid;gap:8px;margin-top:10px}
+.salons button{text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center}
+select{background:#fff;border-color:var(--bord);width:100%}

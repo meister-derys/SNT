@@ -53,7 +53,7 @@ async function api(action, donnees = {}) {
     const rep = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, ...donnees }) });
     r = await rep.json();
   } catch { const e = new Error("Pas de connexion au serveur."); e.reseau = true; throw e; }
-  if (!r.ok) throw new Error(r.erreur);
+  if (!r.ok) throw new Error(r.erreur === "Action inconnue." ? "Pas encore disponible : le professeur doit mettre à jour le serveur." : r.erreur);
   return r;
 }
 const $ = (s) => document.querySelector(s);

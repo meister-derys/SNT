@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<link rel="stylesheet" href="style.css?v=20261210c">
+<link rel="stylesheet" href="style.css?v=20261210e">
 <title>Atelier Python SNT</title>
 </head>
 <body>
-<header class="barre"><span><b>SNT</b> · Python</span><span>DERYS</span></header>
+<header class="barre"><span><b>SNT</b> · Python</span><span class="barre-droite"><span class="signature">DERYS</span><button type="button" id="btn-profil" class="profil-btn">Profil</button></span></header>
 <main id="accueil" class="page etroit">
   <h1>Python en SNT</h1>
   <section class="carte" id="etape-classe">
@@ -36,6 +36,7 @@
   <div id="info" class="message" hidden></div>
   <h2 class="titre-section">Hors TD</h2>
   <button class="choix" id="aller-entrainement"><b>Entraînement</b><span>Niveaux avec le robot et problèmes. Pas de note.</span></button>
+  <button class="choix" id="aller-tournoi"><b>Tournoi</b><span>Fais la course avec ta classe sur les mêmes exercices. Pas de note.</span></button>
   <button class="choix" id="aller-memo"><b>Mémo Python</b><span>Les notions, avec un modèle et un exemple.</span></button>
   <p class="pied"><a href="prof.html">Espace professeur</a></p>
 </main>
@@ -63,9 +64,17 @@
   <div id="liste-contenu"></div>
 </main>
 
+<main id="tournoi" class="page etroit" hidden>
+  <button type="button" data-retour>‹ Retour</button>
+  <h1 id="tournoi-titre">Tournoi</h1>
+  <div id="tournoi-contenu"></div>
+  <div id="tournoi-info" class="message" hidden></div>
+</main>
+
 <main id="jeu" class="page" hidden>
   <div class="entete"><button type="button" data-retour>‹ Retour</button><span id="qui" class="doux"></span><b id="chrono"></b></div>
   <div id="pastilles"></div>
+  <div id="classement" class="classement" hidden></div>
   <div class="colonnes">
     <section class="carte">
       <div id="consigne"></div>
@@ -107,10 +116,17 @@
     <div id="role-contenu"></div>
   </div>
 </div>
-<script src="memo.js?v=20261210c"></script>
-<script src="config.js?v=20261210c"></script>
-<script src="commun.js?v=20261210c"></script>
-<script src="mars.js?v=20261210c"></script>
-<script src="app.js?v=20261210c"></script>
+<div id="profil" class="voile" hidden role="dialog" aria-modal="true" aria-labelledby="profil-titre">
+  <div class="feuille">
+    <div class="memo-tete"><b id="profil-titre">Mon profil</b><button type="button" id="profil-fermer" aria-label="Fermer">✕</button></div>
+    <div id="profil-contenu"></div>
+  </div>
+</div>
+<script src="memo.js?v=20261210e"></script>
+<script src="config.js?v=20261210e"></script>
+<script src="commun.js?v=20261210e"></script>
+<script src="mars.js?v=20261210e"></script>
+<script src="app.js?v=20261210e"></script>
+<script src="tournoi.js?v=20261210e"></script>
 </body>
 </html>
