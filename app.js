@@ -440,7 +440,7 @@ async function ouvrir(id, suivre = false) {
   $("#bandeau").hidden = !td || equipe.codes.length < 2;
   $("#changer-role").hidden = !(equipe && equipe.jeton);
   $("#bandeau-texte").textContent = role === "pilote" ? "Tu es pilote : toi seul tapes le code. Tes copilotes ont l'Aide, l'Exemple et le Mémo."
-    : role === "copilote" ? "Pilote : " + prenom(pilote) + ". Tu suis son code et tu l'aides. Son code arrive ici avec quelques secondes de retard ; ▶ Tester le lance sur ton iPad, sans rien rendre."
+    : role === "copilote" ? "Pilote : " + prenom(pilote) + ". Tu suis son code et tu l'aides. Il arrive avec quelques secondes de retard. ▶ Tester le lance chez toi, sans rien rendre."
     : "Toute l'équipe sur cet iPad : changez de clavier à chaque exercice.";
   zone.readOnly = role === "copilote";
   $("#raz").hidden = $("#touches").hidden = role === "copilote";
