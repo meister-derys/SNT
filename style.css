@@ -209,3 +209,6 @@ table.rangs tr.moi td{background:var(--accent-doux);font-weight:600}
 select{background:#fff;border-color:var(--bord);width:100%}
 .journal.rival{display:flex;gap:14px;align-items:center}
 .journal .portrait{flex:0 0 64px;width:64px;height:64px;border-radius:50%;border:2px solid #c9a227}
+ol.recit{padding-left:22px}
+ol.recit li{margin:8px 0}
+ol.recit p{margin:2px 0 0}

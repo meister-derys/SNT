@@ -116,3 +116,32 @@ $("#voir-corriges").onclick = proteger(async () => {
   for (const td of cat.tds) z.append(el("details", { class: "chapitre" }, el("summary", {}, el("b", { texte: nomTd(td.num) })),
     ...(c[td.num] || []).map((x, i) => { const e = td.exos.find(e => e.id === x.id); return el("div", { class: "bloc" }, el("h3", { texte: (i + 1) + ". " + (e ? e.titre + " (" + e.points + " points)" : x.id) }), el("p", { texte: x.explication }), el("pre", { texte: x.code })); })));
 });
+
+$("#jouer").onclick = proteger(async () => {
+  const r = await prof("jeton");
+  ecrire("snt-prof", { jeton: r.jeton, t: Date.now(), groupe: $("#groupe").value || "Groupe A" });
+  location.href = "index.html";
+});
+
+// Récap de l'histoire, construit à partir des textes du site (il suit donc toute modification du récit)
+$("#voir-histoire").onclick = proteger(async () => {
+  const z = $("#histoire"); z.textContent = "Chargement…";
+  const fiche = (id) => demander("fiche", [id, 1], 10000);
+  const bloc = (titre, ...enfants) => el("details", { class: "chapitre" }, el("summary", {}, el("b", { texte: titre })), ...enfants);
+  const etape = async (e, i) => { const f = await fiche(e.id); return el("li", {}, el("b", { texte: (i + 1) + ". " + e.titre }), f.histoire ? el("p", { class: "doux", texte: f.histoire }) : null, f.fin ? el("p", { class: "journal", texte: "Fin de la campagne : " + f.fin }) : null); };
+  const parties = [el("div", {},
+    el("p", { html: "<b>Le cadre.</b> La mission Ares a posé un rover sur Mars. Les élèves forment l'équipe au sol : ils écrivent les programmes que le rover exécute. Le récit apparaît en haut de chaque exercice, dans le « journal de bord »." }),
+    el("p", { html: "<b>L'antagoniste : MISTA D. RICE.</b> Un ingénieur brillant et charismatique, toujours calme, souvent amusé, avec un coup d'avance. Il veut les cristaux de Mars pour lui et sème des énigmes et des pièges sur le chemin du rover. Ce n'est pas une brute : c'est un rival intelligent, qui respecte ceux qui le battent. Son portrait (lunettes dorées, barbe taillée, costume sombre) s'affiche à côté de chacune de ses apparitions." }),
+    el("p", { html: "<b>Comment le récit avance.</b> En TD, chaque séance a une ouverture (sur l'écran du TD, avant « Commencer ») et une fin (quand l'équipe a tout réussi). Chaque fin annonce le TD suivant. Hors TD, la campagne Mission Mars suit le rover de zone en zone jusqu'à la base de MISTA D. RICE, au sommet d'Olympus Mons, pour le face-à-face final." }))];
+  for (const td of cat.tds) {
+    const l = el("ol", { class: "recit" });
+    for (const [i, e] of td.exos.entries()) l.append(await etape(e, i));
+    parties.push(bloc("TD " + td.num + " : " + td.titre, el("p", {}, el("b", { texte: "Ouverture. " }), td.debut), l, el("p", {}, el("b", { texte: "Fin. " }), td.fin)));
+  }
+  for (const [k, zn] of cat.zones.entries()) {
+    const l = el("ol", { class: "recit" });
+    for (const [i, e] of zn.exos.entries()) l.append(await etape(e, i));
+    parties.push(bloc("Mission Mars " + (k + 1) + " : " + zn.titre + " (" + zn.notion + ")", l));
+  }
+  z.textContent = ""; z.append(...parties);
+});

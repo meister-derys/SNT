@@ -197,12 +197,13 @@ function classerDuel() {
 }
 function dessinerDuel() {
   const z = $("#classement");
-  if (!serie || serie.mode !== "td") return;
+  if (!serie || (serie.mode !== "td" && serie.mode !== "duelprof")) return;
+  const moi = serie.mode === "duelprof" ? "PROF" : equipe.cle;
   z.hidden = !duel; z.textContent = "";
   if (!duel) return;
   const total = serie.exos.length;
-  z.append(el("button", { type: "button", class: "lien", texte: "Affrontement " + duel.code, onclick: () => ouvrirDuel() }),
-    ...classerDuel().map((x, i) => el("span", { class: x.cle === equipe.cle ? "moi" : "", texte: (i + 1) + ". " + x.noms + " " + x.n + "/" + total + (x.n ? " · " + chrono(x.t) : "") })));
+  z.append(el("button", { type: "button", class: "lien", texte: "Affrontement " + duel.code, onclick: () => serie.mode === "duelprof" ? ouvrirDuelProf() : ouvrirDuel() }),
+    ...classerDuel().map((x, i) => el("span", { class: x.cle === moi ? "moi" : "", texte: (i + 1) + ". " + x.noms + " " + x.n + "/" + total + (x.n ? " · " + chrono(x.t) : "") })));
 }
 function ouvrirDuel(verifier = true) {
   const z = $("#role-contenu"), info = el("p", { class: "doux" }); z.textContent = "";
@@ -402,7 +403,7 @@ $("#liste [data-retour]").onclick = () => montrer(retourListe === "espace" && eq
 $("#jeu [data-retour]").onclick = () => {
   anim++; jeton++; clearTimeout(minuteur);
   if (serie.mode === "libre") envoyerProgression();
-  if (serie.mode === "td" && equipe) ouvrirEspace(); else if (serie.mode === "tournoi") ouvrirTournoi(); else listeEntrainement();
+  if (serie.mode === "td" && equipe) ouvrirEspace(); else if (serie.mode === "tournoi") ouvrirTournoi(); else if (serie.mode === "duelprof") montrer("accueil"); else listeEntrainement();
 };
 
 // ---------- Dessin de la mission (mars.js) ----------
@@ -492,7 +493,7 @@ async function ouvrir(id, suivre = false) {
   if (infos.histoire) $("#consigne").prepend(journal(infos.histoire));
   $("#classement").hidden = serie.mode !== "tournoi";
   if (serie.mode === "tournoi") dessinerClassement();
-  if (serie.mode === "td") dessinerDuel();
+  if (serie.mode === "td" || serie.mode === "duelprof") dessinerDuel();
   if (infos.objectif && serie.mode !== "td") $("#consigne").append(el("p", { class: "doux etoiles-but", texte: "★★★ si le programme fait " + infos.objectif + " lignes ou moins (sans compter les commentaires)." }));
   zone.value = relire(serie.prefixe + "-" + id, null) ?? infos.depart;
   marques.ko = marques.indice = null; numeroter(); afficherIndice(null);
@@ -566,6 +567,7 @@ $("#lancer").onclick = async () => {
   if (s.mode !== "td" || rend) if (statut >= (faits[id] || 0)) { faits[id] = statut; garder(s.prefixe + "-faits", faits); }
   if (s.mode === "libre" && statut) progressionModifiee();
   if (s.mode === "tournoi" && statut === 2) tournoiReussi(id, etoiles);
+  if (s.mode === "duelprof" && statut === 2) duelProfReussi(id);
   if (rend && moi === jeton) envoyerDirect({ exo: id, programme, message: msg.textContent.replace(/(Exercice suivant|Retour à la liste) ›$/, ""), ok: statut === 2, statut });
   if (rend) {
     const file = relire("snt-file", []);

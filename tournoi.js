@@ -1,7 +1,11 @@
 // ---------- Profil de l'élève : un prénom, gardé sur cet iPad ----------
 let profil = lire("snt-profil", null), progSale = false;
 if (profil && !profil.pin) profil = null; // profil d'avant le code perso : on le refait
-const ident = () => ({ classe: profil.classe, code: profil.code, pin: profil.pin });
+// mode professeur : ouvert depuis l'espace professeur (jeton valable 6 h), nom « M. DERYS »
+const modeProf = lire("snt-prof", null);
+if (modeProf && Date.now() - modeProf.t < 6 * 3600e3) profil = { prof: true, jeton: modeProf.jeton, prenom: "M. DERYS", groupe: modeProf.groupe || "Groupe A" };
+$("#aller-duel-prof").hidden = !(profil && profil.prof);
+const ident = () => profil.prof ? { prof: profil.jeton, groupe: profil.groupe } : { classe: profil.classe, code: profil.code, pin: profil.pin };
 // code perso refusé (changé ou oublié) : on redemande le profil
 const pinRefuse = (e) => { if (/Code perso incorrect|code perso \(bouton/.test(e.message)) { profil = null; ecrire("snt-profil", null); majBoutonProfil(); return true; } };
 const majBoutonProfil = () => { $("#btn-profil").textContent = profil ? profil.prenom : "Profil"; };
@@ -14,6 +18,14 @@ function ouvrirProfil(suite, changer = false) {
   const z = $("#profil-contenu"); z.textContent = "";
   $("#profil").hidden = false; document.body.classList.add("fige");
   const note = el("p", { class: "doux" });
+  if (profil && profil.prof) {
+    z.append(el("p", {}, "Mode professeur : vous jouez sous le nom ", el("b", { texte: "M. DERYS" }), "."),
+      el("p", { class: "doux", texte: "Groupe pour les tournois (créer un salon, voir la liste) :" }),
+      ...["Groupe A", "Groupe B"].map(g => el("button", { type: "button", class: g === profil.groupe ? "principal gros" : "gros", texte: g, onclick: () => { profil.groupe = g; ecrire("snt-prof", { ...modeProf, groupe: g }); ouvrirProfil(suite); } })),
+      el("button", { type: "button", class: "principal", texte: "OK", onclick: () => { fermerProfil(); suite && suite(); } }),
+      el("button", { type: "button", class: "lien", texte: "Quitter le mode professeur", onclick: () => { ecrire("snt-prof", null); location.reload(); } }));
+    return;
+  }
   if (profil && !changer) {
     z.append(el("p", {}, "Tu es ", el("b", { texte: profil.prenom }), " (" + profil.groupe + ")."),
       el("p", { class: "doux", texte: "Ta progression de l'entraînement et de Mission Mars est sauvegardée : tu la retrouves sur n'importe quel iPad avec ce profil." }),
@@ -87,12 +99,12 @@ function fusionLocale(d) {
 }
 function progressionModifiee() { progSale = true; }
 async function envoyerProgression() {
-  if (!profil || !progSale) return;
+  if (!profil || profil.prof || !progSale) return;
   progSale = false;
   try { fusionLocale((await api("progression.ecrire", { ...ident(), donnees: { faits: relire("snt-libre-faits", {}), etoiles: relire("snt-etoiles", {}) } })).donnees); }
   catch (e) { progSale = !pinRefuse(e); }
 }
-if (profil) api("progression.lire", ident()).then(r => fusionLocale(r.donnees)).catch(pinRefuse);
+if (profil && !profil.prof) api("progression.lire", ident()).then(r => fusionLocale(r.donnees)).catch(pinRefuse);
 setInterval(envoyerProgression, 30000);
 document.addEventListener("visibilitychange", () => { if (document.hidden) envoyerProgression(); });
 
@@ -141,7 +153,7 @@ function accueilTournoi() {
   const salons = el("div", { class: "salons" }, el("p", { class: "doux", texte: "Chargement…" }));
   const actualiser = async () => {
     try {
-      const r = await api("tournoi.liste", { classe: profil.classe, groupe: profil.groupe });
+      const r = await api("tournoi.liste", { ...(profil.prof ? { prof: profil.jeton } : { classe: profil.classe }), groupe: profil.groupe });
       salons.textContent = "";
       if (!r.salons.length) salons.append(el("p", { class: "doux", texte: "Aucun salon pour l'instant. Crée le tien !" }));
       r.salons.slice().reverse().forEach(s => salons.append(el("button", { type: "button", onclick: () => rejoindre(s.code) },
@@ -253,3 +265,36 @@ async function tournoiReussi(id, etoiles) {
     if (suite) ouvrir(suite.id); else ouvrirTournoi();
   }, 1500);
 }
+
+// ---------- Le professeur dans l'affrontement d'un TD : il fait le TD de son côté, sans note ----------
+$("#aller-duel-prof").onclick = () => ouvrirDuelProf();
+function ouvrirDuelProf() {
+  const z = $("#role-contenu"), info = el("p", { class: "doux" }); z.textContent = "";
+  $("#role-titre").textContent = "Affrontement en TD";
+  $("#role").hidden = false; document.body.classList.add("fige");
+  const champ = el("input", { class: "code", maxlength: "4", placeholder: "Code", autocapitalize: "characters", autocorrect: "off", autocomplete: "off", spellcheck: "false", "aria-label": "Code de l'affrontement" });
+  const rejoindre = async () => {
+    info.textContent = "…";
+    try { await preparer(); const r = await api("duel.rejoindre", { jeton: profil.jeton, code: champ.value }); $("#role-fermer").onclick(); demarrerDuelProf(r.duel); }
+    catch (e) { info.textContent = e.message; }
+  };
+  champ.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); rejoindre(); } });
+  z.append(el("p", { texte: "Demande son code à une équipe qui a lancé un affrontement : vous faites le même TD qu'elle, et la barre de course vous compare. Vos réussites ne comptent dans aucune note." }),
+    el("div", { class: "rangee" }, champ, el("button", { type: "button", class: "principal", texte: "Rejoindre", onclick: rejoindre })), info);
+  if (duel && serie && serie.mode === "duelprof") z.append(el("button", { type: "button", texte: "Quitter l'affrontement", onclick: async () => { try { await api("duel.quitter", { jeton: profil.jeton }); } catch {} duel = null; $("#role-fermer").onclick(); montrer("accueil"); } }));
+  champ.focus();
+}
+function demarrerDuelProf(d) {
+  const td = cat.tds.find(t => t.num === d.td);
+  duel = d;
+  serie = { mode: "duelprof", prefixe: "snt-prof-" + d.code, titre: "Affrontement " + d.code + " · TD " + td.num + " : " + td.titre, exos: td.exos };
+  const faits = relire(serie.prefixe + "-faits", {});
+  ouvrir((td.exos.find(e => faits[e.id] !== 2) || td.exos[0]).id);
+}
+async function duelProfReussi(id) {
+  try { duel = (await api("duel.reussi", { jeton: profil.jeton, exo: id })).duel; dessinerDuel(); } catch (e) { dire(e.message, "ko"); }
+}
+setInterval(async () => {
+  if (!serie || serie.mode !== "duelprof" || $("#jeu").hidden || document.hidden) return;
+  try { duel = (await api("direct.lire", { jeton: profil.jeton, exo: courant, exos: [] })).duel; dessinerDuel(); } catch {}
+}, 5000);
