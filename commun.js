@@ -50,7 +50,7 @@ async function api(action, donnees = {}) {
   if (!API_URL) throw new Error("Le serveur des TD n'est pas encore branché.");
   let r;
   try {
-    const rep = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, ...donnees }) });
+    const rep = await fetch(API_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action, ...donnees }), signal: AbortSignal.timeout?.(40000) });
     r = await rep.json();
   } catch { const e = new Error("Pas de connexion au serveur."); e.reseau = true; throw e; }
   if (!r.ok) throw new Error(r.erreur === "Action inconnue." ? "Pas encore disponible : le professeur doit mettre à jour le serveur." : r.erreur);

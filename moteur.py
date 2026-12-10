@@ -563,16 +563,4 @@ def verifier_saisie(code, curseur):
 def verifier_boucle(code):
     return json.dumps({"aide": boucle_sans_fin(code)})
 
-def fiche(ident, graine):
-    n = EXOS[ident]
-    d = {k: n.get(k) for k in ("type", "titre", "consigne", "depart", "lignes", "aide", "solution")}
-    if n["type"] == "robot":
-        d["monde"] = Monde(n["gen"](random.Random(graine))).depart
-    if n["type"] == "image":
-        L, H, img = scene(); d["scene"] = {"l": L, "h": H, "pixels": img}
-    return json.dumps(d)
-
-def catalogue():
-    t = lambda i: {"id": i, "titre": EXOS[i]["titre"], "type": EXOS[i]["type"]}
-    return json.dumps({"tds": [dict(num=d["num"], titre=d["titre"], but=d["but"], debut=d["debut"], fin=d["fin"], exos=[dict(t(i), points=p, minutes=m) for i, p, m in d["exos"]]) for d in TDS],
-                       "entrainement": [t(i) for i in ENTRAINEMENT]})
+# fiche() et catalogue() sont dans entrainement.py, chargé juste après
