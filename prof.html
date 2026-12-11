@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<link rel="stylesheet" href="style.css?v=20261211h">
+<link rel="stylesheet" href="style.css?v=20261211i">
 <title>Atelier Python : professeur</title>
 </head>
 <body>
@@ -38,7 +38,13 @@
     <section class="carte">
       <h2>Jouer avec les élèves</h2>
       <p class="doux">Ouvre le site élève en mode professeur, sous le nom « M. DERYS » : vous pouvez créer ou rejoindre un salon de tournoi, ou rejoindre l'affrontement d'une équipe pendant un TD (avec son code) et faire le TD contre elle. Rien n'entre dans les notes.</p>
-      <button type="button" class="principal" id="jouer">Jouer avec les élèves ›</button>
+      <p class="doux">« Regarder les tournois » : la liste des salons des deux groupes. « Regarder » vous fait entrer en spectateur, à tout moment, même en pleine partie : vous voyez le classement en direct sans compter parmi les joueurs. « Jouer aussi » vous fait jouer quand vous voulez ; si vous ne répondez pas, la partie se termine quand même dès que les élèves ont fini.</p>
+      <div class="rangee"><button type="button" class="principal" id="regarder">Regarder les tournois ›</button><button type="button" id="jouer">Jouer avec les élèves ›</button></div>
+    </section>
+    <section class="carte historique">
+      <h2>Historique des élèves</h2>
+      <p class="doux">Pour chaque élève : les exercices d'entraînement et de Mission Mars réussis (avec son profil), et les tournois joués. Les tournois sont enregistrés depuis le 11/12/2026, les dates de réussite à l'entraînement aussi.</p>
+      <div id="historique"><button type="button" id="voir-historique">Afficher l'historique</button></div>
     </section>
     <section class="carte">
       <h2>L'histoire de la mission</h2>
@@ -64,8 +70,8 @@
     </section>
   </div>
 </main>
-<script src="config.js?v=20261211h"></script>
-<script src="commun.js?v=20261211h"></script>
-<script src="prof.js?v=20261211h"></script>
+<script src="config.js?v=20261211i"></script>
+<script src="commun.js?v=20261211i"></script>
+<script src="prof.js?v=20261211i"></script>
 </body>
 </html>

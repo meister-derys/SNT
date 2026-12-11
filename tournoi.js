@@ -131,39 +131,51 @@ async function ouvrirTournoi() {
 function accueilTournoi() {
   $("#tournoi-titre").textContent = "Tournoi";
   const z = $("#tournoi-contenu"); z.textContent = "";
-  const choix = el("select", { "aria-label": "Série d'exercices" });
-  cat.zones.forEach((zn, i) => choix.append(el("option", { value: "z" + i, texte: "Mars " + (i + 1) + " · " + zn.titre + " (" + zn.notion + ")" })));
-  cat.chapitres.forEach((c, i) => choix.append(el("option", { value: "c" + i, texte: "Notion · " + c.titre })));
+  // notions au choix (plusieurs possibles) ; les exercices sont tirés au hasard parmi elles, dans l'ordre du cours
+  const coches = new Set(lire("snt-tournoi-notions", [0]).filter(i => cat.chapitres[i]));
+  const choix = el("div", { class: "rangee notions" });
+  cat.chapitres.forEach((c, i) => { const b = el("button", { type: "button", texte: c.titre, "aria-pressed": String(coches.has(i)), class: coches.has(i) ? "principal" : "", onclick: () => { coches.has(i) ? coches.delete(i) : coches.add(i); b.className = coches.has(i) ? "principal" : ""; b.setAttribute("aria-pressed", String(coches.has(i))); } }); choix.append(b); });
   let n = 4;
   const nombres = el("div", { class: "rangee" }, el("span", { texte: "Exercices :" }));
   [3, 4, 5].forEach(k => { const b = el("button", { type: "button", texte: String(k), "aria-pressed": String(k === n), onclick: () => { n = k; nombres.querySelectorAll("button").forEach(x => { x.className = x === b ? "principal" : ""; x.setAttribute("aria-pressed", String(x === b)); }); } }); if (k === n) b.className = "principal"; nombres.append(b); });
   const creer = async () => {
-    const v = choix.value, serieT = v[0] === "z" ? cat.zones[+v.slice(1)] : cat.chapitres[+v.slice(1)];
+    const ch = [...coches].sort((a, b) => a - b), tous = ch.flatMap(i => cat.chapitres[i].exos.map(e => e.id));
+    if (tous.length < n) return infoT(ch.length ? "Pas assez d'exercices : coche une autre notion ou choisis moins d'exercices." : "Coche au moins une notion.", "ko");
+    ecrire("snt-tournoi-notions", ch);
+    const tires = [...tous]; for (let i = tires.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [tires[i], tires[j]] = [tires[j], tires[i]]; }
+    const exos = tires.slice(0, n).sort((a, b) => tous.indexOf(a) - tous.indexOf(b));
     infoT("Création du salon…");
-    try { entrerSalon(await api("tournoi.creer", { ...ident(), exos: serieT.exos.slice(0, n).map(e => e.id), titre: serieT.titre })); }
+    try { entrerSalon(await api("tournoi.creer", { ...ident(), exos, titre: ch.map(i => cat.chapitres[i].titre).join(", ").slice(0, 60) })); }
     catch (e) { infoT(e.message, "ko"); if (pinRefuse(e)) ouvrirProfil(ouvrirTournoi); }
   };
   const champ = el("input", { class: "code", maxlength: "4", placeholder: "Code", autocapitalize: "characters", autocorrect: "off", autocomplete: "off", spellcheck: "false", "aria-label": "Code du salon" });
-  const rejoindre = async (code) => {
+  const rejoindre = async (code, spectateur = false) => {
     infoT("Connexion au salon…");
-    try { entrerSalon(await api("tournoi.rejoindre", { ...ident(), salon: code })); }
+    try { entrerSalon(await api("tournoi.rejoindre", { ...ident(), salon: code, spectateur })); }
     catch (e) { infoT(e.message, "ko"); if (pinRefuse(e)) ouvrirProfil(ouvrirTournoi); }
   };
   champ.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); rejoindre(champ.value); } });
   const salons = el("div", { class: "salons" }, el("p", { class: "doux", texte: "Chargement…" }));
   const actualiser = async () => {
     try {
-      const r = await api("tournoi.liste", { ...(profil.prof ? { prof: profil.jeton } : { classe: profil.classe }), groupe: profil.groupe });
+      // le professeur voit les salons des deux groupes, et peut les regarder sans jouer
+      const groupes = profil.prof ? ["Groupe A", "Groupe B"] : [profil.groupe];
+      const listes = await Promise.all(groupes.map(g => api("tournoi.liste", { ...(profil.prof ? { prof: profil.jeton } : { classe: profil.classe }), groupe: g })));
+      const tous = listes.flatMap((r, k) => r.salons.map(s => ({ ...s, groupe: groupes[k] })));
       salons.textContent = "";
-      if (!r.salons.length) salons.append(el("p", { class: "doux", texte: "Aucun salon pour l'instant. Crée le tien !" }));
-      r.salons.slice().reverse().forEach(s => salons.append(el("button", { type: "button", onclick: () => rejoindre(s.code) },
-        el("span", {}, el("b", { texte: s.code }), " · " + s.titre + " · salon de " + s.createur), el("span", { class: "doux", texte: s.joueurs + " joueur" + (s.joueurs > 1 ? "s" : "") + (s.enCours ? " · en course" : "") }))));
+      if (!tous.length) salons.append(el("p", { class: "doux", texte: "Aucun salon pour l'instant. Crée le tien !" }));
+      tous.reverse().forEach(s => {
+        const infos = [el("span", {}, el("b", { texte: s.code }), " · " + s.titre + " · salon de " + s.createur + (profil.prof ? " · " + s.groupe : "")), el("span", { class: "doux", texte: s.joueurs + " joueur" + (s.joueurs > 1 ? "s" : "") + (s.enCours ? " · en course" : "") })];
+        salons.append(profil.prof
+          ? el("div", { class: "salon-prof" }, el("div", {}, ...infos), el("div", { class: "rangee" }, el("button", { type: "button", class: "principal", texte: "Regarder", onclick: () => rejoindre(s.code, true) }), el("button", { type: "button", texte: "Jouer", onclick: () => rejoindre(s.code) })))
+          : el("button", { type: "button", onclick: () => rejoindre(s.code) }, ...infos));
+      });
     } catch (e) { salons.textContent = e.message; }
   };
   z.append(el("p", { class: "doux", texte: "Mêmes exercices pour tout le monde, au même moment. Le premier qui réussit tout gagne. Ça ne compte pas dans la note." }),
-    el("section", { class: "carte" }, el("h2", { texte: "Créer un salon" }), choix, el("p", {}), nombres, el("p", {}, el("button", { type: "button", class: "principal large", texte: "Créer le salon", onclick: creer }))),
-    el("section", { class: "carte" }, el("h2", { texte: "Rejoindre un salon" }), el("div", { class: "rangee" }, champ, el("button", { type: "button", class: "principal", texte: "Rejoindre", onclick: () => rejoindre(champ.value) })),
-      el("h2", { class: "titre-section", texte: "Salons de ton groupe" }), salons, el("p", {}, el("button", { type: "button", texte: "Actualiser", onclick: actualiser }))));
+    el("section", { class: "carte" }, el("h2", { texte: "Créer un salon" }), el("p", { class: "doux", texte: "Notions (une ou plusieurs) :" }), choix, el("p", {}), nombres, el("p", {}, el("button", { type: "button", class: "principal large", texte: "Créer le salon", onclick: creer }))),
+    el("section", { class: "carte" }, el("h2", { texte: "Rejoindre un salon" }), el("div", { class: "rangee" }, champ, el("button", { type: "button", class: "principal", texte: "Rejoindre", onclick: () => rejoindre(champ.value) }), profil.prof ? el("button", { type: "button", texte: "Regarder", onclick: () => rejoindre(champ.value, true) }) : null),
+      el("h2", { class: "titre-section", texte: profil.prof ? "Salons en cours" : "Salons de ton groupe" }), salons, el("p", {}, el("button", { type: "button", texte: "Actualiser", onclick: actualiser }))));
   actualiser();
 }
 
@@ -194,7 +206,7 @@ async function boucleTournoi() {
 }
 setTimeout(boucleTournoi, 5000);
 // décompte : on redessine plus souvent pendant les 3 secondes
-setInterval(() => { if (T && T.d && !$("#tournoi").hidden && ["decompte", "partie"].includes(phaseT()) && T.vue !== T.d.salon.manche) dessinerTournoi(); }, 250);
+setInterval(() => { if (T && T.d && !$("#tournoi").hidden && T.vue !== T.d.salon.manche && (phaseT() === "decompte" || (phaseT() === "partie" && !spectateur()))) dessinerTournoi(); }, 250);
 
 const maintenantT = () => Date.now() + ecartT;
 function rangs() {
@@ -205,34 +217,39 @@ function phaseT() {
   const s = T.d.salon, t = maintenantT();
   if (!s.manche) return "attente";
   if (t < s.depart) return "decompte";
-  if (t > s.fin || T.d.joueurs.every(j => Object.keys(j.score.faits).length >= s.exos.length)) return "fin";
+  const eleves = T.d.joueurs.filter(j => j.code !== "PROF"); // le professeur ne retient jamais la partie
+  if (t > s.fin || (eleves.length && eleves.every(j => Object.keys(j.score.faits).length >= s.exos.length))) return "fin";
   return "partie";
 }
+const spectateur = () => !T.d.joueurs.some(j => j.code === T.d.moi);
+const jouerAussi = async () => { infoT("Connexion au salon…"); try { entrerSalon(await api("tournoi.rejoindre", { ...ident(), salon: T.salon })); } catch (e) { infoT(e.message, "ko"); } };
 const moiFini = () => { const j = T.d.joueurs.find(x => x.code === T.d.moi); return j && Object.keys(j.score.faits).length >= T.d.salon.exos.length; };
 
 function dessinerTournoi() {
-  const d = T.d, s = d.salon, z = $("#tournoi-contenu"), ph = phaseT(), createur = d.moi === s.createur;
-  $("#tournoi-titre").textContent = "Salon " + s.code;
+  const d = T.d, s = d.salon, z = $("#tournoi-contenu"), ph = phaseT(), createur = d.moi === s.createur || d.moi === "PROF", vue = spectateur();
+  $("#tournoi-titre").textContent = "Salon " + s.code + (vue ? " · spectateur" : "");
   z.textContent = "";
   const joueurs = el("ul", { class: "joueurs" }, ...d.joueurs.map(j => el("li", { class: j.code === d.moi ? "moi" : "", texte: j.prenom })));
   const quitter = el("button", { type: "button", texte: "Quitter le salon", onclick: () => confirm("Quitter le salon ?") && quitterT() });
   if (ph === "attente") {
     z.append(el("section", { class: "carte" }, el("p", { class: "doux", texte: "Code à donner aux autres :" }), el("div", { class: "salon-code", texte: s.code }),
-      el("p", { texte: s.titre + " · " + s.exos.length + " exercices" }), joueurs,
+      el("p", { texte: s.titre + " · " + s.exos.length + " exercices" }), joueurs, vue ? el("button", { type: "button", class: "large", texte: "Jouer aussi", onclick: jouerAussi }) : null,
       createur ? el("button", { type: "button", class: "principal large", texte: "Lancer la partie", onclick: lancerT }) : el("p", { class: "doux", texte: "Le créateur du salon va lancer la partie." })), quitter);
     return;
   }
   if (ph === "decompte") { z.append(el("div", { class: "decompte", texte: (k => k > 3 ? "Prêts ?" : String(Math.max(1, k)))(Math.ceil((s.depart - maintenantT()) / 1000)) }), joueurs); return; }
-  if (ph === "partie" && T.vue !== s.manche) return demarrerPartie();
+  if (ph === "partie" && T.vue !== s.manche && !vue) return demarrerPartie();
   const r = rangs(), fin = ph === "fin";
   if (fin) {
     const p = [r[1], r[0], r[2]];
     z.append(el("div", { class: "podium" }, ...p.map((j, k) => j ? el("div", { class: "p" + [2, 1, 3][k] }, el("span", { class: "rang", texte: String([2, 1, 3][k]) }), el("b", { texte: j.prenom }), el("span", { class: "doux", texte: j.n + "/" + s.exos.length + (j.n ? " · " + chrono(j.t) : "") })) : el("span"))));
-  } else z.append(el("p", { class: "message", texte: moiFini() ? "Tu as tout réussi ! On attend les autres…" : "Partie en cours : " + chrono(Math.max(0, s.fin - maintenantT())) + " restantes." }));
+  } else z.append(el("p", { class: "message", texte: moiFini() ? "Tu as tout réussi ! On attend les autres…" : "Partie en cours : " + chrono(Math.max(0, s.fin - maintenantT())) + " restantes." + (vue ? " Vous regardez sans jouer." : "") }));
   z.append(el("section", { class: "carte" }, el("h2", { texte: fin ? "Classement" : "Classement en direct" }),
     el("table", { class: "rangs" }, el("tr", {}, ...["", "Joueur", "Réussis", "Temps", "★"].map(t => el("th", { texte: t }))),
       ...r.map((j, i) => el("tr", { class: j.code === d.moi ? "moi" : "" }, el("td", { texte: String(i + 1) }), el("td", { texte: j.prenom }), el("td", { texte: j.n + "/" + s.exos.length }), el("td", { texte: j.n ? chrono(j.t) : "–" }), el("td", { texte: String(j.et) }))))));
-  if (!fin && !moiFini()) z.append(el("button", { type: "button", class: "principal large", texte: "Reprendre la partie", onclick: () => demarrerPartie(true) }));
+  if (!fin && vue) z.append(el("button", { type: "button", class: "principal large", texte: "Jouer aussi", onclick: jouerAussi }));
+  else if (!fin && !moiFini()) z.append(el("button", { type: "button", class: "principal large", texte: "Reprendre la partie", onclick: () => demarrerPartie(true) }));
+  if (fin && vue) z.append(el("button", { type: "button", class: "large", texte: "Jouer aussi", onclick: jouerAussi }));
   if (fin) z.append(createur ? el("button", { type: "button", class: "principal large", texte: "Revanche", onclick: lancerT }) : el("p", { class: "doux", texte: "Le créateur du salon peut lancer une revanche." }));
   z.append(quitter);
 }
@@ -303,3 +320,6 @@ setInterval(async () => {
   if (!serie || serie.mode !== "duelprof" || $("#jeu").hidden || document.hidden) return;
   try { duel = (await api("direct.lire", { jeton: profil.jeton, exo: courant, exos: [] })).duel; dessinerDuel(); } catch {}
 }, 5000);
+
+// arrivée depuis l'espace professeur (« Regarder les tournois »)
+if (location.hash === "#tournoi" && profil && profil.prof) { history.replaceState(null, "", location.pathname); ouvrirTournoi(); }

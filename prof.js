@@ -117,10 +117,35 @@ $("#voir-corriges").onclick = proteger(async () => {
     ...(c[td.num] || []).map((x, i) => { const e = td.exos.find(e => e.id === x.id); return el("div", { class: "bloc" }, el("h3", { texte: (i + 1) + ". " + (e ? e.titre + " (" + e.points + " points)" : x.id) }), el("p", { texte: x.explication }), el("pre", { texte: x.code })); })));
 });
 
-$("#jouer").onclick = proteger(async () => {
+const modeProf = (page) => proteger(async () => {
   const r = await prof("jeton");
   ecrire("snt-prof", { jeton: r.jeton, t: Date.now(), groupe: $("#groupe").value || "Groupe A" });
-  location.href = "index.html";
+  location.href = page;
+});
+$("#jouer").onclick = modeProf("index.html");
+$("#regarder").onclick = modeProf("index.html#tournoi");
+
+// Historique : entraînement (exercices réussis, étoiles, date) et tournois (rang, réussis), élève par élève
+$("#voir-historique").onclick = proteger(async () => {
+  const z = $("#historique"); z.textContent = "Chargement…";
+  const h = (await prof("historique")).eleves, chap = {};
+  [...cat.chapitres].forEach(c => c.exos.forEach(e => { chap[e.id] = { titre: e.titre, notion: c.titre }; }));
+  const jour = (t) => t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "–";
+  const choix = el("select", { "aria-label": "Élève" }), fiche = el("div");
+  h.sort((a, b) => (a.groupe || "").localeCompare(b.groupe || "") || a.nom.localeCompare(b.nom, "fr"));
+  h.forEach((e, i) => { const n = e.entr ? Object.values(e.entr.faits).filter(v => v >= 2).length : 0; choix.append(el("option", { value: i, texte: (e.groupe ? e.groupe + " · " : "") + e.nom + " · " + n + " exercice" + (n > 1 ? "s" : "") + ", " + e.tournois.length + " tournoi" + (e.tournois.length > 1 ? "s" : "") })); });
+  const tableau = (tetes, lignes) => lignes.length ? el("div", { class: "tableau" }, el("table", {}, el("tr", {}, ...tetes.map(t => el("th", { texte: t }))), ...lignes.map(l => el("tr", {}, ...l.map(c => el("td", { texte: String(c) })))))) : el("p", { class: "doux", texte: "Rien pour l'instant." });
+  const montrerEleve = () => {
+    const e = h[+choix.value], ent = e.entr || { faits: {}, etoiles: {}, quand: {} };
+    const faits = Object.keys(ent.faits).filter(id => ent.faits[id] >= 2 && chap[id]).sort((a, b) => (ent.quand[b] || 0) - (ent.quand[a] || 0));
+    fiche.textContent = "";
+    fiche.append(el("h3", { texte: "Entraînement : " + faits.length + " exercice" + (faits.length > 1 ? "s" : "") + " réussi" + (faits.length > 1 ? "s" : "") }),
+      tableau(["Réussi le", "Notion", "Exercice", "★"], faits.map(id => [jour(ent.quand[id]), chap[id].notion, chap[id].titre, "★".repeat(ent.etoiles[id] || 0) || "–"])),
+      el("h3", { texte: "Tournois : " + e.tournois.length }),
+      tableau(["Date", "Notions", "Réussis", "Rang"], e.tournois.sort((a, b) => b.date - a.date).map(t => [jour(t.date), t.titre, t.n + "/" + t.total, t.rang + "/" + t.joueurs])));
+  };
+  choix.onchange = montrerEleve;
+  z.textContent = ""; z.append(choix, fiche); montrerEleve();
 });
 
 // Récap de l'histoire, construit à partir des textes du site (il suit donc toute modification du récit)
