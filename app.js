@@ -501,7 +501,8 @@ async function ouvrir(id, suivre = false) {
   if (infos.objectif && serie.mode !== "td") $("#consigne").append(el("p", { class: "doux etoiles-but", texte: "★★★ si le programme fait " + infos.objectif + " lignes ou moins (sans compter les commentaires)." }));
   zone.value = relire(serie.prefixe + "-" + id, null) ?? infos.depart;
   marques.ko = marques.indice = null; numeroter(); afficherIndice(null);
-  $("#carte").hidden = infos.type !== "robot"; $("#memo-robot").hidden = infos.type !== "robot" || role === "pilote"; $("#images").hidden = infos.type !== "image";
+  $("#carte").hidden = infos.type !== "robot"; $("#images").hidden = infos.type !== "image";
+  fonctionsUtiles(infos.outils || []);
   $("#tests").textContent = ""; $("#sortie").hidden = true; $("#envoi").textContent = "";
   $("#aide").hidden = true; $("#aide").textContent = "";
   $("#btn-aide").hidden = !infos.aide; $("#btn-exemple").hidden = !infos.memo;
@@ -632,6 +633,28 @@ for (const [nom, t] of [["→|", "    "], ["|←", null], [":", ":"], ["( )", "(
   b.addEventListener("pointerdown", (e) => e.preventDefault());
   b.onclick = () => { if (t === null) desindenter(); else { inserer(t); if (["()", '""', "[]"].includes(t)) zone.selectionStart = zone.selectionEnd = zone.selectionEnd - 1; } zone.focus({ preventScroll: true }); };
   $("#touches").append(b);
+}
+
+// Fonctions utiles : un toucher insère (pilote), un appui long ou un toucher en lecture seule explique
+function fonctionsUtiles(liste) {
+  const z = $("#fonctions-liste"), info = $("#fonctions-info");
+  z.textContent = ""; info.hidden = true; $("#fonctions").hidden = !liste.length;
+  for (const [nom, t, aide] of liste) {
+    const b = el("button", { type: "button", texte: nom, title: aide });
+    let minuteurAppui, long = false;
+    const expliquer = () => { info.textContent = nom + " : " + aide; info.hidden = false; };
+    b.addEventListener("pointerdown", (e) => { e.preventDefault(); long = false; minuteurAppui = setTimeout(() => { long = true; expliquer(); }, 500); });
+    for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => clearTimeout(minuteurAppui));
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    b.onclick = () => {
+      if (long) return;
+      if (zone.readOnly) return expliquer();
+      const [avant, apres = ""] = t.split("¦");
+      inserer(avant + apres); zone.selectionStart = zone.selectionEnd = zone.selectionEnd - apres.length;
+      info.hidden = true; zone.focus({ preventScroll: true });
+    };
+    z.append(b);
+  }
 }
 
 // ---------- Aide, exemple et mémo (comme le mémo de programmation de Py-Rates) ----------

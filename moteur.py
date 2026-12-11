@@ -12,12 +12,13 @@ class Plan:
         self.cristaux, self.balises, self.portes = set(), {}, {}
         self.pads, self.devils, self.crevasses, self.leviers = set(), [], {}, {}
         self.energie = None
+        self.virages = set()
     def marche(self, n):
         for _ in range(n):
             self.x += DIRS[self.d][0]; self.y += DIRS[self.d][1]
             self.sol.add((self.x, self.y))
-    def g(self): self.d = (self.d - 1) % 4
-    def dr(self): self.d = (self.d + 1) % 4
+    def g(self): self.d = (self.d - 1) % 4; self.virages.add("gauche")
+    def dr(self): self.d = (self.d + 1) % 4; self.virages.add("droite")
     def cristal(self): self.cristaux.add((self.x, self.y))
     def balise(self, v): self.balises[(self.x, self.y)] = v
     def pad(self): self.pads.add((self.x, self.y))

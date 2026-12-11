@@ -1,5 +1,5 @@
 # Entraînement : niveaux « robot » (esprit Py-Rates) et « problèmes » (esprit France-IOI), rangés par notion.
-import unicodedata
+import html, unicodedata
 
 def R(titre, gen, consigne, depart, solution, aide, memo, lignes=40, hasard=False):
     return dict(type="robot", titre=titre, gen=gen, lignes=lignes, defs={}, hasard=hasard,
@@ -552,6 +552,105 @@ def conseils_sortie(code, arbre, niv, obtenus):
 def meme_ligne_liste(o, a):
     return len(o) == len(a) and all(meme_ligne(x, y) for x, y in zip(o, a))
 
+# ---------- Fonctions utiles : déduites des données de l'exercice, jamais de la solution affichée ----------
+# (id, étiquette, texte inséré : ¦ marque la place du curseur, explication)
+OUTILS = [
+ ("avancer", "avancer()", "avancer()", "Avance d'une case."),
+ ("gauche", "gauche()", "gauche()", "Tourne d'un quart de tour à gauche, sans changer de case."),
+ ("droite", "droite()", "droite()", "Tourne d'un quart de tour à droite, sans changer de case."),
+ ("ramasser", "ramasser()", "ramasser()", "Ramasse le cristal de la case."),
+ ("cristal_ici", "cristal_ici()", "cristal_ici()", "True s'il y a un cristal sous le robot, sinon False."),
+ ("obstacle_devant", "obstacle_devant()", "obstacle_devant()", "True si le robot ne peut pas avancer : rocher, porte ou tourbillon."),
+ ("lire_balise", "lire_balise()", "lire_balise()", "Donne le nombre écrit sur la balise sous le robot."),
+ ("transmettre", "transmettre(code)", "transmettre(¦)", "Envoie un nombre à la porte : si c'est le bon code, elle s'ouvre."),
+ ("energie", "energie()", "energie()", "Donne le nombre de cases que la batterie permet encore."),
+ ("recharger", "recharger()", "recharger()", "Recharge la batterie, seulement sur un panneau solaire."),
+ ("attendre", "attendre()", "attendre()", "Le robot reste sur place un instant."),
+ ("activer", "activer()", "activer()", "Actionne le levier sous le robot : le pont se déploie."),
+ ("print", "print()", "print(¦)", "Affiche une ligne. Plusieurs valeurs séparées par des virgules s'affichent avec un espace."),
+ ("input", "input()", "input()", "Lit la ligne de données suivante. Elle arrive toujours sous forme de texte."),
+ ("int", "int()", "int(¦)", "Transforme un texte en nombre entier : int(input())."),
+ ("float", "float()", "float(¦)", "Transforme un texte en nombre à virgule."),
+ ("str", "str()", "str(¦)", "Transforme un nombre en texte, pour le coller à un autre texte avec +."),
+ ("range", "range()", "range(¦)", "range(n) donne 0, 1, …, n - 1. range(a, b) va de a à b - 1."),
+ ("len", "len()", "len(¦)", "Nombre d'éléments d'une liste : len([4, 7, 1]) vaut 3."),
+ ("min", "min()", "min(¦)", "La plus petite des valeurs : min(300, 255) vaut 255."),
+ ("max", "max()", "max(¦)", "La plus grande des valeurs : max(3, 8) vaut 8."),
+ ("abs", "abs()", "abs(¦)", "Valeur absolue : abs(-4) vaut 4."),
+ ("//", "//", " // ", "Division entière : 17 // 5 vaut 3."),
+ ("%", "%", " % ", "Reste de la division : 17 % 5 vaut 2."),
+ ("append", ".append()", ".append(¦)", "liste.append(x) ajoute x à la fin de la liste."),
+ ("return", "return", "return ", "Renvoie le résultat et termine la fonction."),
+]
+APPELS = {o[0] for o in OUTILS if o[1].endswith(")")}
+
+def outils_code(code):
+    """Ce qu'utilise un programme (sert pour les problèmes, et pour vérifier les autres avec les corrigés)."""
+    s = set()
+    for x in ast.walk(ast.parse(code)):
+        if isinstance(x, ast.Call) and isinstance(x.func, ast.Name):
+            s.add(x.func.id)
+        elif isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "append":
+            s.add("append")
+        elif isinstance(x, ast.BinOp) and isinstance(x.op, (ast.FloorDiv, ast.Mod)):
+            s.add("//" if isinstance(x.op, ast.FloorDiv) else "%")
+        elif isinstance(x, ast.Return):
+            s.add("return")
+        elif isinstance(x, ast.Subscript) and isinstance(x.slice, ast.Constant):
+            v = x.slice.value
+            s.add("[%d]" % v if isinstance(v, int) else '["%s"]' % v)
+    return s
+
+def sans_accent(t):
+    return unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+
+def outils_robot(n):
+    plans = [n["gen"](random.Random(g)) for g in range(12 if n.get("hasard") else 1)]
+    varie = lambda f: len({f(p) for p in plans}) > 1
+    tout = lambda f: any(f(p) for p in plans)
+    longueur_inconnue = varie(lambda p: frozenset(p.sol)) and not tout(lambda p: p.balises)
+    s = {"avancer"} | set().union(*(p.virages for p in plans))
+    regles = {"ramasser": tout(lambda p: p.cristaux),
+              "cristal_ici": varie(lambda p: frozenset(p.cristaux)),
+              "obstacle_devant": tout(lambda p: p.devils) or longueur_inconnue,
+              "lire_balise": tout(lambda p: p.balises),
+              "transmettre": tout(lambda p: p.portes),
+              "recharger": tout(lambda p: p.pads),
+              "energie": tout(lambda p: p.pads) and varie(lambda p: frozenset(p.sol)),
+              "attendre": tout(lambda p: p.devils),
+              "activer": tout(lambda p: p.leviers),
+              "return": any(r for _, r in n["defs"].values())}
+    return s | {k for k, v in regles.items() if v}
+
+def outils_texte(n):
+    """Fonctions et images : ce que citent la consigne (sans l'introduction), l'aide et le programme de départ."""
+    consigne = re.sub(r"^<p>.*?</p>", "", n["consigne"], count=1)
+    t = html.unescape(re.sub(r"<[^>]+>", " ", consigne + " " + n["aide"] + " " + n["depart"][len(n.get("pre", "")):]))
+    s = {"return"} | set(re.findall(r"\b(len|min|max|range|int|str|abs|float)\(", t))
+    s |= {k for k, motif in [("//", r"//"), ("%", r"\w\s*%\s*\w"), ("append", r"\.append\(")] if re.search(motif, t)}
+    s |= {"[%s]" % m for m in re.findall(r"\b\w+\[(\d+)\]", t)}
+    cles = {k for args, _ in n["essais"] for a in args if isinstance(a, list) for l in a if isinstance(l, dict) for k in l}
+    mots = {m.rstrip("s") for m in re.findall(r"[a-z_]+", sans_accent(consigne + " " + n["aide"]))}
+    s |= {'["%s"]' % k for k in cles if k in mots or '["%s"]' % k in t}
+    return s
+
+def outils_de(ident):
+    n = EXOS[ident]
+    if n["type"] == "robot":
+        s = outils_robot(n)
+    elif n["type"] == "probleme":
+        s = outils_code(n["solution"]) & APPELS | outils_code(n["solution"]) & {"//", "%"}
+    else:
+        s = outils_texte(n)
+    l = [[e, i, x] for k, e, i, x in OUTILS if k in s and k != "return"]
+    for nom, (nb, _) in n.get("defs", {}).items():
+        l.append([en_tete(n, nom, nb)[4:-1], nom + ("(¦)" if nb else "()"), "Ta fonction : l'appeler la fait travailler."])
+    l += [[k, k, "Élément numéro %s d'une liste, par exemple table%s (on compte à partir de 0)." % (k[1:-1], k)] for k in sorted(s) if k[1:-1].isdigit()]
+    l += [[k, k, "Lit la case « %s » d'une ligne du tableau, par exemple ville%s." % (k[2:-2], k)] for k in sorted(s) if k.startswith('["')]
+    if "return" in s:
+        l.append(["return", "return ", OUTILS[-1][3]])
+    return l
+
 # ---------- Catalogue et fiche ----------
 def catalogue():
     t = lambda i: {"id": i, "titre": EXOS[i]["titre"], "type": EXOS[i]["type"]}
@@ -565,6 +664,7 @@ def fiche(ident, graine):
     d = {k: n.get(k) for k in ("type", "titre", "consigne", "depart", "lignes", "aide", "solution", "memo", "histoire", "fin")}
     if n.get("solution") and n["type"] == "robot":
         d["objectif"] = nb_lignes(n["solution"])
+    d["outils"] = outils_de(ident)
     if n["type"] == "robot":
         d["monde"] = Monde(n["gen"](random.Random(graine))).depart
     if n["type"] == "image":
