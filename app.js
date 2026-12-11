@@ -28,7 +28,7 @@ function decouper(texte) {
 const prenom = (e) => e.prenom || e.nom;
 
 // ---------- Connexion : classe, groupe, noms ----------
-const etape = (id) => { for (const e of ["etape-classe", "etape-groupe", "etape-noms"]) $("#" + e).hidden = e !== id; };
+const etape = (id) => { for (const e of ["etape-classe", "etape-groupe", "etape-noms", "etape-pins"]) $("#" + e).hidden = e !== id; };
 $("#form-classe").onsubmit = (ev) => { ev.preventDefault(); entrerClasse($("#classe").value); };
 $("#autre-classe").onclick = () => { classe = null; etape("etape-classe"); $("#classe").focus(); };
 $("#autre-groupe").onclick = () => { informer(""); etape("etape-groupe"); };
@@ -71,21 +71,36 @@ function basculer(code) {
   else choisis.push(code);
   informer(""); dessinerNoms();
 }
-$("#valider-noms").onclick = async () => {
+// chaque élève tape son code perso (ou le choisit la première fois)
+$("#valider-noms").onclick = () => {
+  const z = $("#pins-champs"); z.textContent = ""; informer("");
+  for (const c of choisis) {
+    const e = classe.eleves.find(x => x.code === c);
+    z.append(el("label", { class: "pin" }, el("span", {}, el("b", { texte: prenom(e) }), e.perso ? " : ton code perso" : " : choisis un code perso (4 chiffres)"),
+      el("input", { class: "code", type: "password", inputmode: "numeric", pattern: "[0-9]*", maxlength: "4", autocomplete: "off", placeholder: "• • • •", "data-code": c })));
+  }
+  etape("etape-pins"); z.querySelector("input").focus();
+};
+$("#pins-retour").onclick = () => { informer(""); etape("etape-noms"); };
+$("#form-pins").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const pins = choisis.map(c => $(`#pins-champs input[data-code="${c}"]`).value.trim());
+  if (pins.some(p => !/^\d{4}$/.test(p))) return informer("Le code perso fait 4 chiffres.", "ko");
   informer("Connexion…");
-  try { await seConnecter(choisis); informer(""); ouvrirEspace(); }
+  try { await seConnecter(choisis, pins); informer(""); ouvrirEspace(); }
   catch (e) { informer(e.message, "ko"); }
 };
-async function seConnecter(codes) {
-  const r = await api("connexion", { classe: classe.code, groupe: classe.groupe, codes });
+const connexion = () => api("connexion", { classe: classe.code, groupe: equipe.groupe, codes: equipe.codes, pins: equipe.pins });
+async function seConnecter(codes, pins) {
+  const r = await api("connexion", { classe: classe.code, groupe: classe.groupe, codes, pins });
   decalage = r.maintenant - Date.now();
   ecrire("snt-equipe", { codes, t: Date.now() });
-  equipe = { codes, cle: r.cle, jeton: r.jeton, groupe: r.groupe, seance: r.seance, rendus: r.rendus, eleves: r.eleves.map(x => ({ ...x, ...decouper(x.eleve) })) };
+  equipe = { codes, pins, cle: r.cle, jeton: r.jeton, groupe: r.groupe, seance: r.seance, rendus: r.rendus, eleves: r.eleves.map(x => ({ ...x, ...decouper(x.eleve) })) };
 }
 async function actualiserEquipe() {
   if (!equipe) return;
   const avant = equipe.seance && equipe.seance.id;
-  await seConnecter(equipe.codes);
+  await seConnecter(equipe.codes, equipe.pins);
   if (equipe && !$("#espace").hidden && (equipe.seance && equipe.seance.id) !== avant) dessinerTd();
 }
 if (lire("snt-classe", "")) { $("#classe").value = lire("snt-classe", ""); entrerClasse(lire("snt-classe", ""), true); }
@@ -156,7 +171,7 @@ async function direct(action, d) {
   try { return await envoi(); }
   catch (e) {
     if (e.message !== "jeton") throw e;
-    equipe.jeton = (await api("connexion", { classe: classe.code, groupe: equipe.groupe, codes: equipe.codes })).jeton;
+    equipe.jeton = (await connexion()).jeton;
     return envoi();
   }
 }
@@ -279,11 +294,18 @@ let envoiEnCours = false;
 async function envoyerFile() {
   if (envoiEnCours) return;
   envoiEnCours = true;
-  let file = relire("snt-file", []);
+  let file = relire("snt-file", []), renouvele = false;
   while (file.length) {
     const x = file[0];
     try { await api("rendre", x); $("#envoi").textContent = "✓ Travail envoyé au professeur."; }
     catch (e) {
+      // jeton expiré : on en redemande un ; sans équipe connectée, le rendu attend dans la file
+      if (e.message === "jeton") {
+        if (!equipe || equipe.cle !== x.codes.slice().sort().join("+")) { $("#envoi").textContent = "Reconnectez-vous : votre travail sera renvoyé."; break; }
+        if (renouvele) break; renouvele = true;
+        try { equipe.jeton = (await connexion()).jeton; } catch { break; }
+        garder("snt-file", relire("snt-file", []).map(y => y.n === x.n ? { ...y, jeton: equipe.jeton } : y)); file = relire("snt-file", []); continue;
+      }
       if (e.reseau) { $("#envoi").textContent = "Pas de réseau : ton travail sera renvoyé automatiquement. Garde cette page ouverte."; break; }
       $("#envoi").textContent = e.message;
     }
@@ -297,14 +319,14 @@ addEventListener("online", envoyerFile);
 setInterval(() => {
   if (!serie || serie.mode !== "td" || $("#jeu").hidden) return void ($("#chrono").textContent = "");
   const s = Math.max(0, Math.round((equipe.seance.fin - maintenant()) / 1000));
-  $("#chrono").textContent = s ? "⏱ " + Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") : "TD terminé · corrigé " + quandFr(equipe.seance.fin + 86400000);
+  $("#chrono").textContent = s ? "⏱ " + Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") : "TD terminé";
 }, 1000);
 // le professeur peut terminer le TD avant l'heure
 setInterval(async () => {
   if (!serie || serie.mode !== "td" || $("#jeu").hidden) return;
   const id = equipe.seance.id;
   try {
-    const r = await api("connexion", { classe: classe.code, groupe: equipe.groupe, codes: equipe.codes });
+    const r = await connexion();
     decalage = r.maintenant - Date.now();
     equipe.seance = r.seance && r.seance.id === id ? r.seance : { ...equipe.seance, fin: Math.min(equipe.seance.fin, r.maintenant) };
   } catch {}
@@ -395,7 +417,7 @@ $("#aller-corriges").onclick = async () => {
     if (!r.liste.length) z.textContent = "Aucun TD pour le moment.";
     for (const c of r.liste) {
       const td = cat.tds.find(t => t.num === c.td), bloc = el("div", { class: "carte" }, el("h2", { texte: "TD " + c.td + " : " + td.titre }));
-      if (!c.disponible) bloc.append(el("p", { texte: "Corrigé disponible " + quandFr(c.quand) + "." }));
+      if (!c.disponible) bloc.append(el("p", { texte: c.quand ? "Corrigé disponible " + quandFr(c.quand) + "." : "Corrigé disponible quand tous les groupes auront fait ce TD." }));
       else for (const x of c.corrige) {
         const mien = c.miens.find(m => m.exo === x.id), ex = td.exos.find(e => e.id === x.id);
         bloc.append(el("details", {}, el("summary", { texte: ex ? ex.titre : x.id }), el("p", { texte: x.explication }), el("pre", { texte: x.code }),
@@ -578,7 +600,7 @@ $("#lancer").onclick = async () => {
   if (rend && moi === jeton) envoyerDirect({ exo: id, programme, message: msg.textContent.replace(/(Exercice suivant|Retour à la liste) ›$/, ""), ok: statut === 2, statut });
   if (rend) {
     const file = relire("snt-file", []);
-    file.push({ n: Date.now() + Math.random(), classe: classe.code, codes: equipe.codes, seance: equipe.seance.id, exo: id, programme, statut });
+    file.push({ n: Date.now() + Math.random(), classe: classe.code, codes: equipe.codes, jeton: equipe.jeton, seance: equipe.seance.id, exo: id, programme, statut });
     garder("snt-file", file); envoyerFile();
   }
   occupe = false;
