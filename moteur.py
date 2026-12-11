@@ -381,6 +381,8 @@ EXOS.update({
         "\ndef nombre_villes(table):\n    compteur = 0\n    for ville in table:\n        pass\n    return compteur\n\nprint(nombre_villes(villes))\n",
         [((T2,), 2), ((T1,), 1), (([],), 0)], 1, VILLES, "À chaque tour de boucle, ajoute 1 au compteur."),
  "d2": F("Filtrer", "grandes_villes", "Filtrer : garder seulement les lignes qui vérifient une condition, comme le filtre d'un tableur.",
+        "<div class='bulle'><p><b>Les listes.</b> Une liste range plusieurs valeurs dans une seule variable, entre crochets, séparées par des virgules. <code>[]</code> est une liste vide. <code>.append(x)</code> ajoute <code>x</code> à la fin de la liste.</p>"
+        "<pre>courses = []\ncourses.append(\"pain\")\ncourses.append(\"lait\")\nprint(courses)    # affiche ['pain', 'lait']</pre></div>"
         "<p>Écris <code>grandes_villes(table, seuil)</code> qui renvoie la liste des <b>noms</b> des villes ayant plus de <code>seuil</code> habitants. On lit une case avec <code>ville[\"habitants\"]</code>.</p>",
         "\ndef grandes_villes(table, seuil):\n    resultat = []\n    for ville in table:\n        pass\n    return resultat\n\nprint(grandes_villes(villes, 10000))\n",
         [((T2, 100), ["Y"]), ((T2, 1), ["X", "Y"]), ((T1, 500), [])], 2, VILLES, "Si ville[\"habitants\"] > seuil, alors resultat.append(ville[\"nom\"])."),
@@ -465,7 +467,7 @@ TDS = [
  dict(num=3, titre="Fouiller des données", but="Parcourir, filtrer et calculer sur un tableau de données.",
       debut="Le service météo de la mission doit choisir une ville pour sa station d'essai. MISTA D. RICE veut l'emplacement pour lui, et il compte sur une chose : que personne ne sache lire le fichier à temps.",
       fin="La ville est choisie, la station sera construite. Furieux, MISTA D. RICE annonce qu'il s'en prendra à la dernière chose qui reste : les photos de la mission.",
-      exos=[("d0", 2, 4), ("d1", 3, 6), ("d2", 4, 10), ("d3", 4, 9), ("d4", 3, 8), ("d5", 4, 11)]),
+      exos=[("d0", 2, 4), ("d1", 3, 6), ("d2", 4, 12), ("d3", 4, 9), ("d4", 3, 8), ("d5", 4, 11)]),
  dict(num=4, titre="Retoucher une image", but="Transformer et analyser une image en agissant sur ses pixels.",
       debut="Le journal du lycée prépare un numéro spécial sur la mission. Cette nuit, MISTA D. RICE a abîmé toutes les photos de l'imprimerie. Il faut les retoucher avant le bouclage.",
       fin="Le numéro spécial est imprimé. En dernière page, une photo de MISTA D. RICE démasqué, en niveaux de gris. Mission Ares accomplie : merci à toute l'équipe au sol.",
