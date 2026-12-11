@@ -340,6 +340,48 @@ EXPEDITION = {
 }
 EXOS.update(EXPEDITION)
 
+# ---------- TD 0 : synthèse de Py-Rates (sans fonctions ; corrigés dans outils/corr.py, jamais ici) ----------
+def t_z1(r):
+    p = Plan(); p.marche(5); p.cristal(); p.dr(); p.marche(3); return p
+
+def t_z2(r):
+    p = Plan()
+    for _ in range(4):
+        p.marche(2); p.cristal(); p.g(); p.marche(1); p.dr()
+    return p
+
+def t_z4(r):
+    p = Plan()
+    for _ in range(2):
+        p.marche(2); b = r.randint(0, 1); p.balise(b); p.g() if b == 0 else p.dr()
+    p.marche(2); return p
+
+def t_z5(r):
+    p = Plan(); p.marche(r.randint(3, 8)); p.cristal(); p.dr(); p.marche(r.randint(2, 6)); return p
+
+def Z(titre, gen, consigne, depart, aide, memo, lignes=40, hasard=False):
+    return dict(type="robot", titre=titre, gen=gen, lignes=lignes, defs={}, hasard=hasard, aide=aide, memo=memo, depart=depart,
+                consigne=consigne + ("<p class='doux'>Le terrain change à chaque exécution.</p>" if hasard else ""))
+
+EXOS.update({
+ "z1": Z("Le parcours", t_z1, "<p>Ramasse le cristal puis va sur la case verte. Utilise des boucles <code>for</code> : <b>6 lignes au maximum</b>.</p>",
+         "avancer()\n", "Deux lignes droites : 5 cases, puis 3 cases après le virage. Une boucle par ligne droite.", "for.simple", lignes=6),
+ "z2": Z("Les marches", t_z2, "<p>Monte les 4 marches et ramasse le cristal de chaque marche. <b>7 lignes au maximum</b>.</p>",
+         "", "Écris une seule marche (avancer deux fois, ramasser, gauche, avancer, droite), puis répète-la.", "for.simple", lignes=7),
+ "z3": Z("Le sas", t_porte(lambda n: n + 10), "<p>Le code du sas est le nombre de la balise <b>plus 10</b>. Lis la balise, avance d'une case, transmets le code, puis passe le sas jusqu'à la case verte.</p>",
+         "n = lire_balise()\n", "transmettre(n + 10) : le calcul peut se faire dans les parenthèses.", "variables.calculs", hasard=True),
+ "z4": Z("Les deux carrefours", t_z4, "<p>Il y a deux carrefours, chacun 2 cases plus loin que le précédent. Au carrefour, si la balise vaut <code>0</code>, il faut tourner à gauche, sinon à droite. Après le deuxième carrefour, encore 2 cases.</p>",
+         "avancer()\navancer()\n", "À chaque carrefour : lire la balise, puis if n == 0: gauche() else: droite().", "si.deux", hasard=True),
+ "z5": Z("Jusqu'au bout", t_z5, "<p>Deux couloirs de longueur inconnue. Au bout du premier, ramasse le cristal et tourne à droite. Va ensuite au bout du deuxième.</p>",
+         "", "while not obstacle_devant(): avancer(), une boucle pour chaque couloir.", "while.tantque", hasard=True),
+ "z6": Z("Le compteur de pas", t_couloir_porte, "<p>Avance jusqu'au sas en comptant tes pas. Le code du sas est le nombre de cases parcourues. Transmets-le, puis va sur la case verte, 2 cases plus loin.</p>",
+         "pas = 0\n", "Dans la boucle while : avancer(), puis pas = pas + 1.", "while.compter", hasard=True),
+})
+TDS.insert(0, dict(num=0, titre="Synthèse de Py-Rates", but="Revoir les boucles, les variables et les conditions de Py-Rates.",
+      debut="Mission Ares, la veille du départ. Le rover est au simulateur du centre de contrôle et votre équipe passe l'examen de pilotage : tout ce que vous avez appris dans Py-Rates, en six épreuves.",
+      fin="Examen réussi : le rover est prêt pour Mars. Cette nuit pourtant, une silhouette se glisse dans le centre de contrôle désert…",
+      exos=[("z1", 3, 6), ("z2", 3, 7), ("z3", 3, 7), ("z4", 4, 9), ("z5", 3, 8), ("z6", 4, 10)]))
+
 # ---------- Journal de bord (histoire) ----------
 JOURNAL = {
  "b1": "Sol 1. Le rover Ares vient de se poser dans le cratère Jezero. À la radio, une voix calme, presque amusée : « Bienvenue sur Mars. Je suis MISTA D. RICE. Les cristaux de cette planète seront à moi avant d'être à vous. » Premier essai des moteurs.",
@@ -374,6 +416,13 @@ JOURNAL = {
  "x5": "Sol 39. Une crevasse. Un ancien levier commande un pont.",
  "x6": "Sol 40. Trois crevasses de suite.",
  "x7": "Sol 41. Le face-à-face. MISTA D. RICE attend au sommet d'Olympus Mons, derrière sa porte. « Montrez-moi ce que vous savez faire. » Tout ce que vous avez appris, dans un seul programme.",
+ # TD 0 : examen au simulateur, la veille du départ
+ "z1": "TD 0 · Simulateur. Première épreuve : un trajet propre, avec des boucles plutôt que dix fois la même ligne.",
+ "z2": "TD 0 · Le simulateur affiche un escalier de roche. Un même mouvement, répété.",
+ "z3": "TD 0 · Un sas d'entraînement. Le code se calcule à partir de la balise.",
+ "z4": "TD 0 · Deux carrefours. Les balises indiquent la route, et elles changent à chaque essai.",
+ "z5": "TD 0 · Le radar est coupé : personne ne connaît la longueur des couloirs.",
+ "z6": "TD 0 · Dernière épreuve : le sas demande la distance parcourue.",
  # TD 1 : l'équipe au sol écrit les premières routines du rover
  "r1": "TD 1 · Centre de contrôle. MISTA D. RICE a tout effacé, mais le rover comprend toujours les boucles. Premier ordre : un trajet propre, sans recopier dix fois la même ligne.",
  "r2": "TD 1 · Un escalier de roche, un cristal sur chaque marche. Plutôt que de tout dicter au rover, apprenez-lui le mouvement une fois pour toutes : une fonction.",
@@ -611,7 +660,7 @@ def outils_robot(n):
     longueur_inconnue = varie(lambda p: frozenset(p.sol)) and not tout(lambda p: p.balises)
     s = {"avancer"} | set().union(*(p.virages for p in plans))
     regles = {"ramasser": tout(lambda p: p.cristaux),
-              "cristal_ici": varie(lambda p: frozenset(p.cristaux)),
+              "cristal_ici": varie(lambda p: len(p.cristaux)),  # nombre de cristaux imprévisible
               "obstacle_devant": tout(lambda p: p.devils) or longueur_inconnue,
               "lire_balise": tout(lambda p: p.balises),
               "transmettre": tout(lambda p: p.portes),
