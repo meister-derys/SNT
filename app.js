@@ -4,7 +4,9 @@ const zone = $("#code"), msg = $("#message");
 const dire = (t, c = "") => { msg.textContent = t; msg.className = "message " + c; };
 const annonce = (id) => (t, c = "") => { $(id).hidden = !t; $(id).textContent = t; $(id).className = "message " + c; };
 const informer = annonce("#info"), informerEspace = annonce("#info-espace");
-const montrer = (id) => { for (const v of ["accueil", "espace", "liste", "jeu", "tournoi"]) $("#" + v).hidden = v !== id; scrollTo(0, 0); };
+const montrer = (id) => { for (const v of ["accueil", "espace", "liste", "jeu", "tournoi"]) $("#" + v).hidden = v !== id; $("#maison").hidden = id === "accueil"; scrollTo(0, 0); };
+// bouton maison : retour à l'accueil depuis n'importe quel écran (le code tapé est déjà gardé sur l'iPad)
+$("#maison").onclick = () => { document.querySelectorAll(".voile").forEach(v => v.hidden = true); document.body.classList.remove("fige"); montrer("accueil"); };
 const maintenant = () => Date.now() + decalage;
 const heure = (t) => new Date(t).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
